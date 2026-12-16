@@ -1528,11 +1528,35 @@
         return p ? { x: node.x + p.x, y: node.y + p.y } : { x: node.x, y: node.y };
       }
 
+      function ensureOrthogonalPoints(rawPts) {
+        if (rawPts.length < 2) return rawPts;
+        const out = [rawPts[0]];
+        for (let i = 1; i < rawPts.length; i++) {
+          const prev = out[out.length - 1];
+          const cur = rawPts[i];
+          if (Math.abs(prev.x - cur.x) < 1 && Math.abs(prev.y - cur.y) < 1) continue;
+          if (Math.abs(prev.x - cur.x) < 1 || Math.abs(prev.y - cur.y) < 1) {
+            out.push(cur);
+          } else {
+            // Insert strict 90-degree orthogonal elbow so no line ever slants diagonally
+            const prevSeg = out.length >= 2 ? out[out.length - 2] : null;
+            const prevWasHoriz = prevSeg ? Math.abs(prevSeg.y - prev.y) < 1 : (Math.abs(cur.y - prev.y) > Math.abs(cur.x - prev.x));
+            if (prevWasHoriz) {
+              out.push({ x: prev.x, y: cur.y });
+            } else {
+              out.push({ x: cur.x, y: prev.y });
+            }
+            out.push(cur);
+          }
+        }
+        return out;
+      }
+
       function getWirePoints(p1, p2, waypoints) {
         if (Array.isArray(waypoints) && waypoints.length > 0) {
-          return [p1, ...waypoints.map(w => ({ x: w[0], y: w[1] })), p2];
+          return ensureOrthogonalPoints([p1, ...waypoints.map(w => ({ x: w[0], y: w[1] })), p2]);
         }
-        if (Math.abs(p1.x - p2.x) < 4 || Math.abs(p1.y - p2.y) < 4) {
+        if (Math.abs(p1.x - p2.x) < 2 || Math.abs(p1.y - p2.y) < 2) {
           return [p1, p2];
         }
         const midX = snap(p1.x + (p2.x - p1.x) / 2);
@@ -2218,17 +2242,15 @@ CTRL LAN</textarea>
           const nodeMap = Object.fromEntries(sheet.nodes.map(n => [n.id, n]));
           const p1 = getPortPos(nodeMap[w.fromNode], w.fromPort);
           const p2 = getPortPos(nodeMap[w.toNode], w.toPort);
-          if (!Array.isArray(w.waypoints) || w.waypoints.length === 0) {
-            const pts = getWirePoints(p1, p2, null);
-            w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
-          }
+          const pts = getWirePoints(p1, p2, w.waypoints);
+          w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
           const idx = Number(wpEl.dataset.wpIdx);
-          draggingWp = { wire: w, idx, moved: false };
+          draggingWp = { mode: 'point', wire: w, idx, moved: false };
           svg.setPointerCapture(e.pointerId);
           return;
         }
 
-        // Grab '+' midpoint handle -> insert new waypoint and start dragging immediately
+        // Grab '+' midpoint handle -> slide orthogonal segment or insert clean 90-deg jog
         const wpAddEl = e.target.closest('.wp-add-handle');
         if (wpAddEl) {
           e.stopPropagation();
@@ -2239,14 +2261,20 @@ CTRL LAN</textarea>
           const p1 = getPortPos(nodeMap[w.fromNode], w.fromPort);
           const p2 = getPortPos(nodeMap[w.toNode], w.toPort);
           saveProject(true);
-          if (!Array.isArray(w.waypoints) || w.waypoints.length === 0) {
-            const pts = getWirePoints(p1, p2, null);
-            w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
-          }
+          const pts = getWirePoints(p1, p2, w.waypoints);
+          w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
           const segIdx = Number(wpAddEl.dataset.segIdx);
-          const pt = clientToWorld(e.clientX, e.clientY);
-          w.waypoints.splice(segIdx, 0, [snap(pt.x), snap(pt.y)]);
-          draggingWp = { wire: w, idx: segIdx, moved: true };
+          const a = pts[segIdx], b = pts[segIdx + 1];
+          const isVert = Math.abs(a.x - b.x) < 2;
+          // Middle segment between two interior waypoints -> slide the entire segment perpendicularly!
+          if (segIdx >= 1 && segIdx <= w.waypoints.length - 1) {
+            draggingWp = { mode: isVert ? 'seg_v' : 'seg_h', wire: w, i1: segIdx - 1, i2: segIdx, moved: true };
+          } else {
+            // End segment connected to a port -> insert a clean 2-point orthogonal jog and slide it
+            const mx = snap((a.x + b.x) / 2), my = snap((a.y + b.y) / 2);
+            w.waypoints.splice(segIdx, 0, [mx, my], [mx, my]);
+            draggingWp = { mode: isVert ? 'seg_v' : 'seg_h', wire: w, i1: segIdx, i2: segIdx + 1, moved: true };
+          }
           svg.setPointerCapture(e.pointerId);
           renderCanvas();
           return;
@@ -2260,7 +2288,6 @@ CTRL LAN</textarea>
           e.stopPropagation();
           const nId = nodeEl.dataset.nodeId;
           selected = { kind: 'node', id: nId };
-          // Auto-open inspector when clicking a dynamic I/O device so user sees Model & Ports immediately
           const clickedNode = getSheet().nodes.find(n => n.id === nId);
           if (clickedNode && CATALOG_MAP[clickedNode.type]?.dynamicIO) {
             document.getElementById('right-drawer').classList.remove('hidden');
@@ -2303,11 +2330,40 @@ CTRL LAN</textarea>
         if (draggingWp) {
           const pt = clientToWorld(e.clientX, e.clientY);
           const nx = snap(pt.x), ny = snap(pt.y);
-          const cur = draggingWp.wire.waypoints[draggingWp.idx];
-          if (cur && (cur[0] !== nx || cur[1] !== ny)) {
-            if (!draggingWp.moved) { saveProject(true); draggingWp.moved = true; }
-            draggingWp.wire.waypoints[draggingWp.idx] = [nx, ny];
-            renderCanvas();
+          const w = draggingWp.wire;
+          if (draggingWp.mode === 'seg_v') {
+            const c1 = w.waypoints[draggingWp.i1], c2 = w.waypoints[draggingWp.i2];
+            if (c1 && c2 && (c1[0] !== nx || c2[0] !== nx)) {
+              if (!draggingWp.moved) { saveProject(true); draggingWp.moved = true; }
+              c1[0] = nx; c2[0] = nx;
+              renderCanvas();
+            }
+          } else if (draggingWp.mode === 'seg_h') {
+            const c1 = w.waypoints[draggingWp.i1], c2 = w.waypoints[draggingWp.i2];
+            if (c1 && c2 && (c1[1] !== ny || c2[1] !== ny)) {
+              if (!draggingWp.moved) { saveProject(true); draggingWp.moved = true; }
+              c1[1] = ny; c2[1] = ny;
+              renderCanvas();
+            }
+          } else {
+            const cur = w.waypoints[draggingWp.idx];
+            if (cur && (cur[0] !== nx || cur[1] !== ny)) {
+              if (!draggingWp.moved) { saveProject(true); draggingWp.moved = true; }
+              const oldX = cur[0], oldY = cur[1];
+              cur[0] = nx; cur[1] = ny;
+              // Keep adjacent interior waypoints aligned orthogonally
+              const prev = w.waypoints[draggingWp.idx - 1];
+              const next = w.waypoints[draggingWp.idx + 1];
+              if (prev) {
+                if (Math.abs(prev[0] - oldX) < 2) prev[0] = nx;
+                else if (Math.abs(prev[1] - oldY) < 2) prev[1] = ny;
+              }
+              if (next) {
+                if (Math.abs(next[0] - oldX) < 2) next[0] = nx;
+                else if (Math.abs(next[1] - oldY) < 2) next[1] = ny;
+              }
+              renderCanvas();
+            }
           }
           return;
         }
@@ -2317,10 +2373,30 @@ CTRL LAN</textarea>
           const ny = snap(pt.y - draggingNode.offsetY);
           if (nx !== draggingNode.node.x || ny !== draggingNode.node.y) {
             if (!draggingNode.moved) { saveProject(true); draggingNode.moved = true; }
+            const dx = nx - draggingNode.node.x;
+            const dy = ny - draggingNode.node.y;
+            const node = draggingNode.node;
+            // Preserve custom wire waypoints and adjust only the port-attached bend cleanly!
             getSheet().wires.forEach(w => {
-              if (w.fromNode === draggingNode.node.id || w.toNode === draggingNode.node.id) delete w.waypoints;
+              if (!Array.isArray(w.waypoints) || w.waypoints.length === 0) return;
+              if (w.fromNode === node.id && w.toNode === node.id) {
+                w.waypoints = w.waypoints.map(wp => [wp[0] + dx, wp[1] + dy]);
+                return;
+              }
+              if (w.fromNode === node.id) {
+                const pOld = getPortPos(node, w.fromPort);
+                const first = w.waypoints[0];
+                if (Math.abs(pOld.y - first[1]) < 2) first[1] += dy;
+                else if (Math.abs(pOld.x - first[0]) < 2) first[0] += dx;
+              }
+              if (w.toNode === node.id) {
+                const pOld = getPortPos(node, w.toPort);
+                const last = w.waypoints[w.waypoints.length - 1];
+                if (Math.abs(pOld.y - last[1]) < 2) last[1] += dy;
+                else if (Math.abs(pOld.x - last[0]) < 2) last[0] += dx;
+              }
             });
-            draggingNode.node.x = nx; draggingNode.node.y = ny;
+            node.x = nx; node.y = ny;
             renderCanvas();
           }
           return;
