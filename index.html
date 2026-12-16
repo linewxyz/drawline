@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drawline — IEEE 315 / IEC 60617 Electrical, Studio & Office Wiring CAD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+        :root {
+      --background: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #0f172a;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --accent: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1220;
+        --card: #111827;
+        --border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #f1f5f9;
+        --accent: #1e293b;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .cad-canvas-bg { background-color: var(--background); }
+    .cad-sheet-paper { fill: #ffffff; stroke: #64748b; stroke-width: 1.5; }
+    .cad-sheet-dark .cad-sheet-paper { fill: #0b1220; stroke: #334155; }
+    .cad-grid-dot { fill: #cbd5e1; }
+    .cad-sheet-dark .cad-grid-dot { fill: #1e293b; }
+    .node-group { cursor: grab; }
+    .node-group:active { cursor: grabbing; }
+    .port-hit { cursor: crosshair; transition: r 0.12s ease; }
+    .port-hit:hover { r: 7.5; }
+    .wire-hit { cursor: pointer; }
+    .wire-hit:hover + .wire-visible { filter: drop-shadow(0 0 3px rgba(37,99,235,0.75)); }
+    .no-select { user-select: none; -webkit-user-select: none; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    @media print {
+      body { overflow: visible !important; background: #fff !important; }
+      #topbar, #left-drawer, #right-drawer, #bottom-tabs, #toast-box, #modal-overlay, #lock-screen, #floating-hud, #floating-zoom {
+        display: none !important;
+      }
+      #canvas-wrap { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; }
+      #cad-svg { width: 100% !important; height: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- TOP TOOLBAR -->
+  <header id="topbar" class="h-12 shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btn-toggle-left" title="Library Simbol IEEE / Studio" class="p-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs flex items-center gap-1">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span class="hidden md:inline">Simbol</span>
+      </button>
+      <div class="flex items-center gap-2 pl-1">
+        <div class="w-7 h-7 rounded bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs tracking-tighter">DL</div>
+        <div class="leading-tight hidden sm:block">
+          <div class="font-semibold text-sm tracking-tight flex items-center gap-1.5">
+            <span>Drawline</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">PRIVATE</span>
+          </div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">IEEE 315 · IEC 60617 · PUIL · Dynamic I/O</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER TOOLS -->
+    <div class="flex items-center gap-1.5 overflow-x-auto thin-scroll py-1">
+      <div class="flex items-center rounded border border-[var(--border)] overflow-hidden text-xs shrink-0">
+        <button id="tool-select" class="px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium" title="Mode Pilih & Geser (V)">Pilih</button>
+        <button id="tool-wire" class="px-2.5 py-1.5 hover:bg-[var(--accent)]" title="Mode Tarik Kabel (W)">Kabel</button>
+      </div>
+
+      <select id="wire-type-select" title="Tipe Kabel Aktif" class="text-xs bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5 max-w-[145px]">
+        <option value="3phase">3-Fasa (R-S-T)</option>
+        <option value="phase_r">Fasa R / L1 (AC)</option>
+        <option value="phase_s">Fasa S / L2</option>
+        <option value="phase_t">Fasa T / L3</option>
+        <option value="neutral">Netral (N)</option>
+        <option value="pe">Grounding (PE)</option>
+        <option value="control">Kontrol / CT</option>
+        <option value="audio">Audio XLR / TRS</option>
+        <option value="video">Video SDI / HDMI</option>
+        <option value="rf">RF Coax / TX</option>
+        <option value="network">LAN / Dante / PoE</option>
+        <option value="dmx">DMX512 Lighting</option>
+      </select>
+
+      <select id="standard-select" title="Standar Warna Fasa & Simbol" class="text-xs bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5 hidden lg:block">
+        <option value="PUIL">PUIL / SNI (R-S-T)</option>
+        <option value="IEC">IEC 60445 (L1-L2-L3)</option>
+        <option value="IEEE">IEEE / NEC (A-B-C)</option>
+      </select>
+
+      <div class="hidden sm:flex items-center gap-1 border-l border-[var(--border)] pl-1.5 shrink-0">
+        <button id="btn-undo" title="Undo (Ctrl+Z)" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">↶</button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">↷</button>
+        <button id="btn-fit" title="Fit ke Layar" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">Fit</button>
+        <button id="btn-paper-mode" title="Ganti Kertas Terang/Gelap" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">Kertas</button>
+      </div>
+    </div>
+
+    <!-- RIGHT ACTIONS -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-schedule" class="px-2.5 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs font-medium hidden md:inline-flex items-center gap-1" title="Jadwal Panel & Kalkulasi IEEE 141">
+        <span>Jadwal &amp; BOM</span>
+      </button>
+      <button id="btn-export" class="px-2.5 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-medium" title="Export SVG / PNG / PDF / JSON">
+        Export
+      </button>
+      <button id="btn-lock" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs" title="Kunci Privat Lokal (PIN)">
+        🔒
+      </button>
+      <button id="btn-toggle-right" title="Inspector Properti & Port I/O" class="p-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs flex items-center gap-1">
+        <span class="hidden xl:inline">Inspector</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M3 12h12"/><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- LEFT SIDEBAR: COMPONENT LIBRARY -->
+    <aside id="left-drawer" class="w-64 shrink-0 bg-[var(--card)] border-r border-[var(--border)] flex flex-col z-10 overflow-hidden">
+      <div class="p-2.5 border-b border-[var(--border)] space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Simbol IEEE / Studio</span>
+          <button id="btn-close-left" class="sm:hidden text-xs px-1.5 py-0.5 rounded border border-[var(--border)]">✕</button>
+        </div>
+        <input id="lib-search" type="text" placeholder="Cari MCCB, Mixer, Switcher..." class="w-full text-xs px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] focus:outline-none" />
+        <button id="btn-new-custom" class="w-full py-1.5 px-2 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">+ Buat Perangkat Custom (I/O)</button>
+      </div>
+      <div id="lib-list" class="flex-1 overflow-y-auto thin-scroll p-2 space-y-3"></div>
+      <div class="p-2 border-t border-[var(--border)] text-[11px] text-[var(--muted-foreground)] space-y-1 bg-[var(--background)]">
+        <div class="font-medium text-[var(--foreground)]">Filter Layer Aktif:</div>
+        <div class="flex flex-wrap gap-1.5" id="layer-filters"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER CAD CANVAS -->
+    <main id="canvas-wrap" class="flex-1 relative overflow-hidden cad-canvas-bg no-select">
+      <div id="floating-hud" class="absolute top-2.5 left-2.5 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
+        <div id="canvas-status" class="pointer-events-auto text-xs px-2.5 py-1 rounded bg-[var(--card)] border border-[var(--border)] shadow-sm flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="status-text">Klik perangkat untuk ubah model &amp; port Input/Output di Inspector</span>
+        </div>
+        <div id="load-badge" class="pointer-events-auto text-xs px-2.5 py-1 rounded bg-[var(--card)] border border-[var(--border)] shadow-sm font-mono">
+          Beban: 0 kW
+        </div>
+      </div>
+
+      <div id="floating-zoom" class="absolute bottom-3 right-3 z-10 flex items-center gap-1 bg-[var(--card)] border border-[var(--border)] rounded p-1 shadow-sm text-xs">
+        <button id="zoom-out" class="px-2 py-1 rounded hover:bg-[var(--accent)]">−</button>
+        <span id="zoom-readout" class="px-1.5 font-mono min-w-[46px] text-center">100%</span>
+        <button id="zoom-in" class="px-2 py-1 rounded hover:bg-[var(--accent)]">+</button>
+      </div>
+
+      <svg id="cad-svg" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid-pattern" width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" class="cad-grid-dot" />
+          </pattern>
+        </defs>
+        <g id="viewport">
+          <rect id="sheet-rect" x="0" y="0" width="1680" height="1060" class="cad-sheet-paper" />
+          <rect x="24" y="24" width="1632" height="1012" fill="url(#grid-pattern)" stroke="#475569" stroke-width="1.5" />
+          <g id="sheet-zones" font-size="11" font-family="ui-monospace, monospace" fill="#64748b"></g>
+          <g id="enclosure-layer"></g>
+          <g id="wires-layer"></g>
+          <path id="temp-wire" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6,4" visibility="hidden" pointer-events="none" />
+          <g id="nodes-layer"></g>
+          <g id="legend-layer"></g>
+          <g id="title-block"></g>
+        </g>
+      </svg>
+    </main>
+
+    <!-- RIGHT SIDEBAR: INSPECTOR + DYNAMIC PORT BUILDER -->
+    <aside id="right-drawer" class="w-80 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex flex-col z-10 overflow-hidden">
+      <div class="p-2.5 border-b border-[var(--border)] flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Inspector &amp; Port I/O</span>
+        <button id="btn-close-right" class="sm:hidden text-xs px-1.5 py-0.5 rounded border border-[var(--border)]">✕</button>
+      </div>
+      <div id="inspector-body" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-3 text-xs"></div>
+    </aside>
+  </div>
+
+  <!-- BOTTOM SHEET TABS -->
+  <footer id="bottom-tabs" class="h-9 shrink-0 bg-[var(--card)] border-t border-[var(--border)] px-2 flex items-center justify-between gap-2 z-20">
+    <div id="sheet-tabs" class="flex items-center gap-1 overflow-x-auto thin-scroll"></div>
+    <div class="flex items-center gap-1.5 shrink-0 text-[11px] text-[var(--muted-foreground)]">
+      <button id="btn-add-sheet" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-[var(--foreground)] text-xs">+ Sheet</button>
+      <span id="autosave-indicator" class="hidden sm:inline font-mono">Tersimpan lokal</span>
+    </div>
+  </footer>
+
+  <!-- MODAL -->
+  <div id="modal-overlay" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg shadow-xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+        <h2 id="modal-title" class="font-semibold text-sm">Laporan Teknis</h2>
+        <button id="modal-close" class="px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">Tutup</button>
+      </div>
+      <div id="modal-content" class="flex-1 overflow-y-auto thin-scroll p-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- PRIVATE LOCK SCREEN -->
+  <div id="lock-screen" class="fixed inset-0 bg-[var(--background)] z-50 hidden flex-col items-center justify-center p-6">
+    <div class="w-full max-w-sm bg-[var(--card)] border border-[var(--border)] rounded-lg p-6 shadow-lg space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-lg">DL</div>
+      <div>
+        <h1 class="text-base font-semibold">Drawline Terkunci (Privat)</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">100% lokal di perangkat Anda. Masukkan PIN untuk membuka.</p>
+      </div>
+      <input id="unlock-pin-input" type="password" placeholder="Masukkan PIN" class="w-full text-center tracking-widest text-sm px-3 py-2 rounded bg-[var(--background)] border border-[var(--border)]" />
+      <div id="unlock-error" class="text-xs text-red-500 hidden">PIN salah. Silakan coba lagi.</div>
+      <button id="btn-unlock-submit" class="w-full py-2 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Buka Drawline</button>
+    </div>
+  </div>
+
+  <div id="toast-box" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // STANDARDS (IEEE 315 / IEC 60617 / PUIL SNI 0225 / IEC 60445 / NEC)
+      // =========================================================================
+      const STANDARDS = {
+        PUIL: {
+          name: 'PUIL / SNI 0225',
+          phases: { R: 'R', S: 'S', T: 'T' },
+          colors: {
+            '3phase': '#b91c1c', phase_r: '#dc2626', phase_s: '#eab308', phase_t: '#111827',
+            neutral: '#2563eb', pe: '#16a34a', control: '#475569',
+            audio: '#0d9488', video: '#7e22ce', rf: '#ea580c', network: '#0284c7', dmx: '#d97706'
+          }
+        },
+        IEC: {
+          name: 'IEC 60445 / 60617',
+          phases: { R: 'L1', S: 'L2', T: 'L3' },
+          colors: {
+            '3phase': '#92400e', phase_r: '#92400e', phase_s: '#111827', phase_t: '#64748b',
+            neutral: '#2563eb', pe: '#16a34a', control: '#475569',
+            audio: '#0d9488', video: '#7e22ce', rf: '#ea580c', network: '#0284c7', dmx: '#d97706'
+          }
+        },
+        IEEE: {
+          name: 'IEEE 315 / NEC',
+          phases: { R: 'A', S: 'B', T: 'C' },
+          colors: {
+            '3phase': '#111827', phase_r: '#111827', phase_s: '#dc2626', phase_t: '#2563eb',
+            neutral: '#64748b', pe: '#16a34a', control: '#475569',
+            audio: '#0d9488', video: '#7e22ce', rf: '#ea580c', network: '#0284c7', dmx: '#d97706'
+          }
+        }
+      };
+
+      const WIRE_LABELS = {
+        '3phase': '3-Fasa (R-S-T)', phase_r: 'AC / Fasa R', phase_s: 'Fasa S', phase_t: 'Fasa T',
+        neutral: 'Netral (N)', pe: 'Ground (PE)', control: 'Kontrol / CT',
+        audio: 'Audio (XLR/TRS)', video: 'Video (SDI/HDMI)', rf: 'RF Coax', network: 'LAN / Dante / PoE', dmx: 'DMX512'
+      };
+
+      const WIRE_SHORT = {
+        '3phase': '3P', phase_r: 'AC', phase_s: 'L2', phase_t: 'L3',
+        neutral: 'N', pe: 'PE', control: 'CTL',
+        audio: 'AUD', video: 'VID', rf: 'RF', network: 'LAN', dmx: 'DMX'
+      };
+
+      const WIRE_LAYERS = {
+        '3phase': 'power', phase_r: 'power', phase_s: 'power', phase_t: 'power', neutral: 'power', pe: 'power',
+        control: 'control', audio: 'av', video: 'av', rf: 'av', dmx: 'av', network: 'network'
+      };
+
+      const LAYER_META = [
+        { id: 'power', label: 'Power', color: '#dc2626' },
+        { id: 'control', label: 'Kontrol/CT', color: '#475569' },
+        { id: 'av', label: 'Studio AV/RF', color: '#0d9488' },
+        { id: 'network', label: 'Network', color: '#0284c7' }
+      ];
+
+      // =========================================================================
+      // DEVICE MODEL PRESETS (REAL PHYSICAL I/O PORTS PER MODEL!)
+      // =========================================================================
+      const DEVICE_PRESETS = {
+        audio_mixer: [
+          {
+            id: 'yamaha_mg12xu', name: 'Analog 12-Ch (Yamaha MG12XU)', rating: '12-Ch Analog · 30W', kw: 0.03,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'mic1_4', side: 'left', label: 'MIC 1-4 (XLR)', kind: 'audio' },
+              { id: 'mic5_6', side: 'left', label: 'MIC 5-6 (XLR)', kind: 'audio' },
+              { id: 'st_in', side: 'left', label: 'LINE 7-12 (TRS)', kind: 'audio' },
+              { id: 'main_lr', side: 'right', label: 'MAIN L/R (XLR)', kind: 'audio' },
+              { id: 'mon_out', side: 'right', label: 'MON OUT (TRS)', kind: 'audio' },
+              { id: 'aux_out', side: 'right', label: 'AUX 1-2 (TRS)', kind: 'audio' },
+              { id: 'usb', side: 'right', label: 'USB AUDIO', kind: 'control' }
+            ]
+          },
+          {
+            id: 'behringer_x32', name: 'Digital 32-Ch (Behringer X32)', rating: '32-Ch Digital · 120W', kw: 0.12,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'in1_16', side: 'left', label: 'XLR IN 1-16', kind: 'audio' },
+              { id: 'in17_32', side: 'left', label: 'XLR IN 17-32', kind: 'audio' },
+              { id: 'aux_in', side: 'left', label: 'AUX IN 1-6 (TRS)', kind: 'audio' },
+              { id: 'aes50a', side: 'left', label: 'AES50-A (STAGEBOX)', kind: 'network' },
+              { id: 'out1_8', side: 'right', label: 'XLR OUT 1-8', kind: 'audio' },
+              { id: 'out9_16', side: 'right', label: 'MAIN/MTX 9-16', kind: 'audio' },
+              { id: 'aes_ebu', side: 'right', label: 'AES/EBU OUT', kind: 'audio' },
+              { id: 'dante', side: 'right', label: 'DANTE PRI (RJ45)', kind: 'network' },
+              { id: 'ctrl_lan', side: 'right', label: 'REMOTE LAN', kind: 'network' }
+            ]
+          },
+          {
+            id: 'broadcast_radio', name: 'Broadcast On-Air Console (AoIP)', rating: '16-Fader Broadcast · 180W', kw: 0.18,
+            ports: [
+              { id: 'pwr1', side: 'left', label: 'PSU-A (UPS)', kind: 'phase_r' },
+              { id: 'pwr2', side: 'left', label: 'PSU-B (BACKUP)', kind: 'phase_s' },
+              { id: 'mic_host', side: 'left', label: 'MIC 1-4 (XLR)', kind: 'audio' },
+              { id: 'playout', side: 'left', label: 'PLAYOUT PC (AES)', kind: 'audio' },
+              { id: 'telco', side: 'left', label: 'HYBRID TELCO', kind: 'audio' },
+              { id: 'pgm_out', side: 'right', label: 'PGM L/R (AES/XLR)', kind: 'audio' },
+              { id: 'aud_out', side: 'right', label: 'AUDITION / REC', kind: 'audio' },
+              { id: 'crm_out', side: 'right', label: 'CONTROL ROOM MON', kind: 'audio' },
+              { id: 'aoip', side: 'right', label: 'DANTE / AES67', kind: 'network' },
+              { id: 'gpio', side: 'right', label: 'GPIO ON-AIR LAMP', kind: 'control' }
+            ]
+          }
+        ],
+        video_switcher: [
+          {
+            id: 'atem_mini_pro', name: 'ATEM Mini Pro (4× HDMI)', rating: '4×HDMI · 12V DC 36W', kw: 0.04,
+            ports: [
+              { id: 'pwr', side: 'left', label: '12V DC / AC', kind: 'phase_r' },
+              { id: 'hdmi1', side: 'left', label: 'HDMI IN 1 (CAM1)', kind: 'video' },
+              { id: 'hdmi2', side: 'left', label: 'HDMI IN 2 (CAM2)', kind: 'video' },
+              { id: 'hdmi3', side: 'left', label: 'HDMI IN 3 (CAM3)', kind: 'video' },
+              { id: 'hdmi4', side: 'left', label: 'HDMI IN 4 (PC)', kind: 'video' },
+              { id: 'mic_in', side: 'left', label: 'LINE AUDIO IN', kind: 'audio' },
+              { id: 'hdmi_out', side: 'right', label: 'HDMI OUT (MV/PGM)', kind: 'video' },
+              { id: 'usb_c', side: 'right', label: 'USB-C REC/STREAM', kind: 'control' },
+              { id: 'lan', side: 'right', label: 'ETHERNET CTRL', kind: 'network' }
+            ]
+          },
+          {
+            id: 'atem_tvs_sdi', name: 'ATEM 8× SDI Broadcast', rating: '8×3G-SDI · 150W AC', kw: 0.15,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'sdi1_4', side: 'left', label: 'SDI IN 1-4 (CAM)', kind: 'video' },
+              { id: 'sdi5_8', side: 'left', label: 'SDI IN 5-8 (GFX)', kind: 'video' },
+              { id: 'xlr_in', side: 'left', label: 'XLR AUDIO IN', kind: 'audio' },
+              { id: 'ref_in', side: 'left', label: 'GENLOCK REF IN', kind: 'control' },
+              { id: 'pgm_sdi', side: 'right', label: 'PGM SDI OUT', kind: 'video' },
+              { id: 'aux_sdi', side: 'right', label: 'AUX SDI OUT', kind: 'video' },
+              { id: 'mv_out', side: 'right', label: 'MULTIVIEW HDMI/SDI', kind: 'video' },
+              { id: 'lan', side: 'right', label: 'CONTROL LAN', kind: 'network' }
+            ]
+          }
+        ],
+        transmitter: [
+          {
+            id: 'tx_fm_5kw', name: 'Pemancar FM/TV 5kW (3-Fasa)', rating: '5kW RF · 3P 380V', kw: 12,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 3-FASA 380V', kind: '3phase' },
+              { id: 'pe', side: 'left', label: 'GROUNDING PE', kind: 'pe' },
+              { id: 'aes_in', side: 'left', label: 'AES3 / XLR IN', kind: 'audio' },
+              { id: 'mpx_in', side: 'left', label: 'MPX / STL IN', kind: 'audio' },
+              { id: 'rf_out', side: 'right', label: 'RF OUT 7/8" EIA', kind: 'rf' },
+              { id: 'mon_rf', side: 'right', label: 'RF SAMPLE (BNC)', kind: 'rf' },
+              { id: 'snmp', side: 'right', label: 'SNMP / WEB LAN', kind: 'network' }
+            ]
+          }
+        ],
+        net_switch: [
+          {
+            id: 'sw_24p_poe', name: 'Switch 24P PoE+ + 4×SFP+', rating: '370W PoE+ · 10G Uplink', kw: 0.37,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'sfp1', side: 'left', label: 'SFP+ UPLINK 1', kind: 'network' },
+              { id: 'sfp2', side: 'left', label: 'SFP+ UPLINK 2', kind: 'network' },
+              { id: 'p1_8', side: 'right', label: 'PORT 1-8 (DANTE/AV)', kind: 'network' },
+              { id: 'p9_16', side: 'right', label: 'PORT 9-16 (PoE CAM)', kind: 'network' },
+              { id: 'p17_24', side: 'right', label: 'PORT 17-24 (LAN)', kind: 'network' }
+            ]
+          },
+          {
+            id: 'sw_8p_desk', name: 'Switch 8-Port Gigabit', rating: '8P GbE · 15W', kw: 0.02,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC/DC POWER', kind: 'phase_r' },
+              { id: 'uplink', side: 'left', label: 'UPLINK (P1)', kind: 'network' },
+              { id: 'lan2_4', side: 'right', label: 'LAN 2-4', kind: 'network' },
+              { id: 'lan5_8', side: 'right', label: 'LAN 5-8', kind: 'network' }
+            ]
+          }
+        ],
+        lighting_dmx: [
+          {
+            id: 'dmx_dimmer_12', name: 'Dimmer Pack 12-Ch + DMX', rating: '3.5kW · DMX512 5-Pin', kw: 3.5,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V / 3P IN', kind: 'phase_s' },
+              { id: 'dmx_in', side: 'left', label: 'DMX512 IN (XLR5)', kind: 'dmx' },
+              { id: 'ch1_6', side: 'right', label: 'LOAD CH 1-6', kind: 'phase_s' },
+              { id: 'ch7_12', side: 'right', label: 'LOAD CH 7-12', kind: 'phase_s' },
+              { id: 'dmx_thru', side: 'right', label: 'DMX THRU (XLR5)', kind: 'dmx' }
+            ]
+          }
+        ],
+        server_rack: [
+          {
+            id: 'srv_2u_nas', name: 'Server 2U + NAS Storage', rating: 'Dual PSU · 2.4kW', kw: 2.4,
+            ports: [
+              { id: 'psu1', side: 'left', label: 'PSU-1 (UPS)', kind: 'phase_r' },
+              { id: 'psu2', side: 'left', label: 'PSU-2 (BACKUP)', kind: 'phase_s' },
+              { id: 'eth1', side: 'right', label: '10GbE LAN 1', kind: 'network' },
+              { id: 'eth2', side: 'right', label: '1GbE IPMI/MGMT', kind: 'network' }
+            ]
+          }
+        ],
+        custom_device: [
+          {
+            id: 'custom_basic', name: 'Perangkat Custom I/O', rating: 'Custom Spec', kw: 0.2,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC POWER IN', kind: 'phase_r' },
+              { id: 'in1', side: 'left', label: 'INPUT 1', kind: 'audio' },
+              { id: 'out1', side: 'right', label: 'OUTPUT 1', kind: 'audio' }
+            ]
+          }
+        ]
+      };
+
+      // =========================================================================
+      // SYMBOL CATALOG
+      // =========================================================================
+      const CATALOG = [
+        // Electrical IEEE 315 fixed-geometry schematics
+        {
+          type: 'main_mccb', category: 'Proteksi & Panel (IEEE 315)', name: 'Main MCCB 3P (IEEE 52)', dynamicIO: false,
+          w: 140, h: 130, defaultRef: 'Q0', defaultRating: '400A / 36kA', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'out_r', x: 35, y: 0, label: 'R', kind: 'phase_r' },
+            { id: 'out_s', x: 70, y: 0, label: 'S', kind: 'phase_s' },
+            { id: 'out_t', x: 105, y: 0, label: 'T', kind: 'phase_t' },
+            { id: 'in_r', x: 35, y: 130, label: 'R-IN', kind: 'phase_r' },
+            { id: 'in_s', x: 70, y: 130, label: 'S-IN', kind: 'phase_s' },
+            { id: 'in_t', x: 105, y: 130, label: 'T-IN', kind: 'phase_t' }
+          ]
+        },
+        {
+          type: 'mccb_3p', category: 'Proteksi & Panel (IEEE 315)', name: 'MCCB Outgoing 3P (IEEE 52)', dynamicIO: false,
+          w: 140, h: 120, defaultRef: 'Q', defaultRating: '100A / 25kA', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 15,
+          ports: [
+            { id: 'in_r', x: 35, y: 0, label: 'R', kind: 'phase_r' },
+            { id: 'in_s', x: 70, y: 0, label: 'S', kind: 'phase_s' },
+            { id: 'in_t', x: 105, y: 0, label: 'T', kind: 'phase_t' },
+            { id: 'out_r', x: 35, y: 120, label: 'R', kind: 'phase_r' },
+            { id: 'out_s', x: 70, y: 120, label: 'S', kind: 'phase_s' },
+            { id: 'out_t', x: 105, y: 120, label: 'T', kind: 'phase_t' }
+          ]
+        },
+        {
+          type: 'mcb_3p_ctrl', category: 'Proteksi & Panel (IEEE 315)', name: 'MCB 3×1P (Meter/Pilot)', dynamicIO: false,
+          w: 110, h: 100, defaultRef: 'F1-F3', defaultRating: '3×6A C', defaultPoles: '3×1P', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'out', x: 55, y: 0, label: 'OUT', kind: 'control' },
+            { id: 'in_r', x: 25, y: 100, label: 'R', kind: 'phase_r' },
+            { id: 'in_s', x: 55, y: 100, label: 'S', kind: 'phase_s' },
+            { id: 'in_t', x: 85, y: 100, label: 'T', kind: 'phase_t' }
+          ]
+        },
+        {
+          type: 'mcb_1p', category: 'Proteksi & Panel (IEEE 315)', name: 'MCB 1-Pole (C-Curve)', dynamicIO: false,
+          w: 76, h: 96, defaultRef: 'F', defaultRating: '10A C', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.5,
+          ports: [
+            { id: 'out', x: 38, y: 0, label: 'OUT', kind: 'control' },
+            { id: 'in', x: 38, y: 96, label: 'IN', kind: 'phase_r' }
+          ]
+        },
+        {
+          type: 'busbar_3p', category: 'Proteksi & Panel (IEEE 315)', name: 'Busbar 3-Fasa (R-S-T)', dynamicIO: false,
+          w: 1220, h: 120, defaultRef: 'W-BUS', defaultRating: 'Cu 400A 30×5mm', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'm_r', x: 35, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'm_s', x: 70, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'm_t', x: 105, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'lt_r', x: 205, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'lt_s', x: 240, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'lt_t', x: 275, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'ctrl_r', x: 368, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'q1_r', x: 245, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'q1_s', x: 280, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'q1_t', x: 315, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'q2_r', x: 515, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'q2_s', x: 550, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'q2_t', x: 585, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'q3_r', x: 745, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'q3_s', x: 780, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'q3_t', x: 815, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'q4_r', x: 975, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'q4_s', x: 1010, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'q4_t', x: 1045, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'spd_r', x: 915, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'spd_s', x: 945, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'spd_t', x: 975, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'f_r', x: 1115, y: 20, label: 'R', kind: 'phase_r' },
+            { id: 'f_s', x: 1145, y: 60, label: 'S', kind: 'phase_s' },
+            { id: 'f_t', x: 1175, y: 100, label: 'T', kind: 'phase_t' }
+          ]
+        },
+        {
+          type: 'ct_3p', category: 'Proteksi & Panel (IEEE 315)', name: '3× Current Transformer (CT)', dynamicIO: false,
+          w: 76, h: 132, defaultRef: 'CT1-3', defaultRating: '400/5A Cl.1', defaultPoles: '3×CT', defaultVoltage: 380, defaultKw: 0,
+          ports: [{ id: 'sec', x: 38, y: 0, label: 'S1/S2', kind: 'control' }]
+        },
+        {
+          type: 'spd_3pn', category: 'Proteksi & Panel (IEEE 315)', name: 'SPD / Arrester 3P+N (IEEE)', dynamicIO: false,
+          w: 140, h: 100, defaultRef: 'SPD1', defaultRating: 'Type 2 40kA', defaultPoles: '3P+N', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'pe', x: 70, y: 0, label: 'PE', kind: 'pe' },
+            { id: 'in_r', x: 25, y: 100, label: 'R', kind: 'phase_r' },
+            { id: 'in_s', x: 55, y: 100, label: 'S', kind: 'phase_s' },
+            { id: 'in_t', x: 85, y: 100, label: 'T', kind: 'phase_t' },
+            { id: 'in_n', x: 115, y: 100, label: 'N', kind: 'neutral' }
+          ]
+        },
+        {
+          type: 'meter_panel', category: 'Proteksi & Panel (IEEE 315)', name: 'Digital Power Meter (PM)', dynamicIO: false,
+          w: 150, h: 90, defaultRef: 'PM1', defaultRating: 'V / A / kW / Hz', defaultPoles: '3P4W', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'ct_in', x: 50, y: 90, label: 'CT', kind: 'control' },
+            { id: 'v_in', x: 110, y: 90, label: 'V', kind: 'control' }
+          ]
+        },
+        {
+          type: 'busbar_pe', category: 'Proteksi & Panel (IEEE 315)', name: 'Terminal Grounding (PE)', dynamicIO: false,
+          w: 76, h: 160, defaultRef: 'X-PE', defaultRating: 'Cu Bar PE', defaultPoles: 'PE', defaultVoltage: 0, defaultKw: 0,
+          ports: [
+            { id: 'top', x: 38, y: 0, label: 'PE-IN', kind: 'pe' },
+            { id: 'side', x: 76, y: 80, label: 'PE', kind: 'pe' },
+            { id: 'earth', x: 38, y: 160, label: 'GND', kind: 'pe' }
+          ]
+        },
+        {
+          type: 'busbar_n', category: 'Proteksi & Panel (IEEE 315)', name: 'Terminal Netral (N)', dynamicIO: false,
+          w: 76, h: 160, defaultRef: 'X-N', defaultRating: 'Cu Bar 250A', defaultPoles: 'N', defaultVoltage: 0, defaultKw: 0,
+          ports: [
+            { id: 'top', x: 38, y: 0, label: 'N-IN', kind: 'neutral' },
+            { id: 'side', x: 0, y: 80, label: 'N', kind: 'neutral' },
+            { id: 'out', x: 38, y: 160, label: 'N-OUT', kind: 'neutral' }
+          ]
+        },
+        {
+          type: 'ups_unit', category: 'Proteksi & Panel (IEEE 315)', name: 'UPS Double-Conversion', dynamicIO: false,
+          w: 170, h: 105, defaultRef: 'UPS', defaultRating: '10kVA Online', defaultPoles: '1P+N', defaultVoltage: 220, defaultKw: 4.5,
+          ports: [
+            { id: 'ac_in', x: 0, y: 52, label: 'AC IN', kind: 'phase_r' },
+            { id: 'ac_out1', x: 170, y: 32, label: 'OUT1', kind: 'phase_r' },
+            { id: 'ac_out2', x: 170, y: 72, label: 'OUT2', kind: 'phase_r' },
+            { id: 'pe', x: 85, y: 105, label: 'PE', kind: 'pe' }
+          ]
+        },
+        {
+          type: 'subpanel', category: 'Proteksi & Panel (IEEE 315)', name: 'Sub-Panel Distribusi (SDP)', dynamicIO: false,
+          w: 170, h: 98, defaultRef: 'SDP', defaultRating: '100A 3P 380V', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 0,
+          ports: [
+            { id: 'in', x: 85, y: 0, label: '3P IN', kind: '3phase' },
+            { id: 'out1', x: 42, y: 98, label: 'L1', kind: 'phase_r' },
+            { id: 'out2', x: 85, y: 98, label: 'L2', kind: 'phase_s' },
+            { id: 'out3', x: 128, y: 98, label: 'L3', kind: 'phase_t' }
+          ]
+        },
+        // --- DYNAMIC I/O STUDIO, BROADCAST & OFFICE EQUIPMENT ---
+        {
+          type: 'audio_mixer', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Audio Mixer (Pilih Model)', dynamicIO: true,
+          accent: '#0d9488', w: 280, defaultRef: 'MIX', defaultRating: '32-Ch Digital', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.12
+        },
+        {
+          type: 'video_switcher', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Video Switcher (HDMI/SDI)', dynamicIO: true,
+          accent: '#7e22ce', w: 280, defaultRef: 'VSW', defaultRating: '8×3G-SDI', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.15
+        },
+        {
+          type: 'transmitter', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Pemancar / TX Rack', dynamicIO: true,
+          accent: '#ea580c', w: 270, defaultRef: 'TX', defaultRating: '5kW RF · 3P 380V', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 12
+        },
+        {
+          type: 'lighting_dmx', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Stage Lighting / DMX', dynamicIO: true,
+          accent: '#d97706', w: 260, defaultRef: 'DMX', defaultRating: '3.5kW / DMX512', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 3.5
+        },
+        {
+          type: 'net_switch', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Core Switch PoE+ / LAN', dynamicIO: true,
+          accent: '#0284c7', w: 270, defaultRef: 'SW', defaultRating: '24P PoE+ 10G', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.37
+        },
+        {
+          type: 'server_rack', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Server / NAS Rack 19"', dynamicIO: true,
+          accent: '#0284c7', w: 260, defaultRef: 'SRV', defaultRating: '2.4kW / Dual PSU', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 2.4
+        },
+        {
+          type: 'custom_device', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Perangkat Custom I/O', dynamicIO: true,
+          accent: '#475569', w: 260, defaultRef: 'EQ', defaultRating: 'Custom Model', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.2
+        }
+      ];
+
+      const CATALOG_MAP = Object.fromEntries(CATALOG.map(c => [c.type, c]));
+
+      function clonePresetPorts(type, presetId) {
+        const list = DEVICE_PRESETS[type] || [];
+        const p = list.find(x => x.id === presetId) || list[0];
+        return p ? p.ports.map(pt => ({ ...pt })) : [];
+      }
+
+      // Compute exact geometry (width, height, and positioned ports) for ANY node
+      function getNodeGeometry(node) {
+        const spec = CATALOG_MAP[node.type];
+        if (!spec) return { w: 160, h: 100, ports: [] };
+        if (!spec.dynamicIO) {
+          return { w: spec.w, h: spec.h, ports: spec.ports };
+        }
+        const rawPorts = Array.isArray(node.ports) ? node.ports : clonePresetPorts(node.type, node.modelId);
+        const leftPorts = rawPorts.filter(p => p.side === 'left');
+        const rightPorts = rawPorts.filter(p => p.side === 'right');
+        const rows = Math.max(2, leftPorts.length, rightPorts.length);
+        const headerH = 54;
+        const rowH = 26;
+        const w = spec.w || 270;
+        const h = headerH + rows * rowH + 14;
+        const positioned = [];
+        leftPorts.forEach((p, i) => positioned.push({ ...p, x: 0, y: headerH + 16 + i * rowH }));
+        rightPorts.forEach((p, i) => positioned.push({ ...p, x: w, y: headerH + 16 + i * rowH }));
+        return { w, h, ports: positioned };
+      }
+
+      // =========================================================================
+      // DEFAULT PROJECT (MDP + DYNAMIC I/O STUDIO & OFFICE SHEETS)
+      // =========================================================================
+      function createDefaultProject() {
+        return {
+          version: '3.0',
+          projectName: 'Panel MDP 3-Fasa & Instalasi Studio',
+          standard: 'PUIL',
+          activeSheetId: 'sheet-mdp',
+          sheets: [
+            {
+              id: 'sheet-mdp',
+              name: 'MDP-01 | Panel Utama 3-Fasa',
+              drawingNo: 'DWL-E-001',
+              rev: 'C',
+              enclosure: { x: 48, y: 56, w: 1584, h: 780, title: 'ENCLOSURE PANEL MDP 3-FASA 380V / 50Hz (ACUAN FOTO LAPANGAN)' },
+              nodes: [
+                { id: 'n_taman', type: 'mccb_3p', x: 380, y: 80, ref: 'Q5', label: 'LAMP. TAMAN', rating: '40A / 15kA', poles: '3P', voltage: 380, kw: 6.5, cable: 'NYFGBY 4×6mm²', notes: 'MCCB 3P Lampu Taman (kiri atas)', feederDir: 'up' },
+                { id: 'n_mcb_ctrl', type: 'mcb_1p', x: 540, y: 92, ref: 'F4', label: 'KONTROL', rating: '10A C', poles: '1P', voltage: 220, kw: 0.5, cable: 'NYM 3×1.5mm²', notes: 'MCB 1P DIN-rail kontrol lampu taman' },
+                { id: 'n_meter', type: 'meter_panel', x: 650, y: 92, ref: 'PM1', label: 'POWER METER', rating: 'V / A / kW / Hz', poles: '3P4W', voltage: 380, kw: 0, cable: 'NYAF 2.5mm²', notes: 'Metering pintu panel dari 3× CT (CT1–CT3)' },
+                { id: 'n_spd', type: 'spd_3pn', x: 1100, y: 88, ref: 'SPD1', label: 'SPD ARRESTER', rating: 'Type 2 40kA', poles: '3P+N', voltage: 380, kw: 0, cable: 'NYAF 16mm²', notes: 'Surge Protection Device 3P+N (kanan atas)' },
+                { id: 'n_mcb_f1', type: 'mcb_3p_ctrl', x: 1300, y: 88, ref: 'F1-F3', label: 'PILOT / VOLT', rating: '3×6A C', poles: '3×1P', voltage: 380, kw: 0, cable: 'NYAF 1.5mm²', notes: '3× MCB 1P proteksi pilot lamp R-S-T & volt meter' },
+                { id: 'n_bus', type: 'busbar_3p', x: 210, y: 310, ref: 'W-BUS', label: 'BUSBAR TEMBAGA UTAMA 3-FASA', rating: 'Cu 400A (30×5mm)', poles: '3P', voltage: 380, kw: 0, cable: 'Cu Busbar 3P', notes: 'Busbar horizontal R (Merah), S (Kuning), T (Hitam)' },
+                { id: 'n_ct', type: 'ct_3p', x: 662, y: 304, ref: 'CT1-3', label: '3× CT METER', rating: '400/5A Cl.1', poles: '3×CT', voltage: 380, kw: 0, cable: 'NYAF 2.5mm²', notes: '3 buah CT terpasang langsung pada busbar R, S, T' },
+                { id: 'n_pe', type: 'busbar_pe', x: 76, y: 540, ref: 'X-PE', label: 'GROUND (PE)', rating: 'Cu Bar PE', poles: 'PE', voltage: 0, kw: 0, cable: 'BC 25mm²', notes: 'Busbar tembaga Grounding kiri bawah' },
+                { id: 'n_main', type: 'main_mccb', x: 210, y: 550, ref: 'Q0', label: 'MAIN MCCB', rating: '400A / 36kA', poles: '3P', voltage: 380, kw: 0, cable: 'NYY 4×150mm²', notes: 'Incoming utama Schneider EasyPact dari PLN/ATS', feederDir: 'in_bottom' },
+                { id: 'n_kepsta', type: 'mccb_3p', x: 420, y: 550, ref: 'Q1', label: 'KEP. STA', rating: '63A / 18kA', poles: '3P', voltage: 380, kw: 14, cable: 'NYY 4×16mm²', notes: 'Feeder Ruang Kepala Stasiun', feederDir: 'down' },
+                { id: 'n_audi', type: 'mccb_3p', x: 690, y: 550, ref: 'Q2', label: 'AUDITORIUM', rating: '100A / 25kA', poles: '3P', voltage: 380, kw: 28, cable: 'NYY 4×35mm²', notes: 'Feeder Auditorium & Studio — klik ↗ untuk Sub-Panel', targetSheetId: 'sheet-aud', feederDir: 'down' },
+                { id: 'n_gdutama', type: 'mccb_3p', x: 920, y: 550, ref: 'Q3', label: 'GD. UTAMA', rating: '100A / 25kA', poles: '3P', voltage: 380, kw: 24, cable: 'NYY 4×35mm²', notes: 'Feeder Gedung Utama & Kantor — klik ↗ untuk Sub-Panel', targetSheetId: 'sheet-gdu', feederDir: 'down' },
+                { id: 'n_pemancar', type: 'mccb_3p', x: 1150, y: 550, ref: 'Q4', label: 'PEMANCAR', rating: '160A / 36kA', poles: '3P', voltage: 380, kw: 42, cable: 'NYY 4×70mm²', notes: 'Feeder Ruang Pemancar (TX Broadcast)', feederDir: 'down' },
+                { id: 'n_neutral', type: 'busbar_n', x: 1490, y: 540, ref: 'X-N', label: 'NETRAL (N)', rating: 'Cu Bar 250A', poles: 'N', voltage: 0, kw: 0, cable: 'NYY 1×95mm²', notes: 'Busbar tembaga Netral utama kanan bawah' }
+              ],
+              wires: [
+                { id: 'w1', fromNode: 'n_main', fromPort: 'out_r', toNode: 'n_bus', toPort: 'm_r', kind: 'phase_r', tag: '', spec: 'Cu 30×5mm', length: 0.6 },
+                { id: 'w2', fromNode: 'n_main', fromPort: 'out_s', toNode: 'n_bus', toPort: 'm_s', kind: 'phase_s', tag: '', spec: 'Cu 30×5mm', length: 0.6 },
+                { id: 'w3', fromNode: 'n_main', fromPort: 'out_t', toNode: 'n_bus', toPort: 'm_t', kind: 'phase_t', tag: '', spec: 'Cu 30×5mm', length: 0.6 },
+                { id: 'w_lt1', fromNode: 'n_bus', fromPort: 'lt_r', toNode: 'n_taman', toPort: 'out_r', kind: 'phase_r', tag: '', spec: 'NYAF 6mm²', length: 0.7 },
+                { id: 'w_lt2', fromNode: 'n_bus', fromPort: 'lt_s', toNode: 'n_taman', toPort: 'out_s', kind: 'phase_s', tag: '', spec: 'NYAF 6mm²', length: 0.7 },
+                { id: 'w_lt3', fromNode: 'n_bus', fromPort: 'lt_t', toNode: 'n_taman', toPort: 'out_t', kind: 'phase_t', tag: '', spec: 'NYAF 6mm²', length: 0.7 },
+                { id: 'w_ctrl', fromNode: 'n_bus', fromPort: 'ctrl_r', toNode: 'n_mcb_ctrl', toPort: 'in', kind: 'phase_r', tag: '', spec: 'NYAF 1.5mm²', length: 0.6 },
+                { id: 'w_ct', fromNode: 'n_ct', fromPort: 'sec', toNode: 'n_meter', toPort: 'ct_in', kind: 'control', tag: 'CT S1/S2', spec: 'NYAF 2.5mm²', length: 1.5 },
+                { id: 'w_vs', fromNode: 'n_mcb_f1', fromPort: 'out', toNode: 'n_meter', toPort: 'v_in', kind: 'control', tag: 'V-SENSE', spec: 'NYAF 1.5mm²', length: 1.8, waypoints: [[1355, 68], [760, 68], [760, 182]] },
+                { id: 'w4', fromNode: 'n_bus', fromPort: 'q1_r', toNode: 'n_kepsta', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'NYAF 16mm²', length: 0.5 },
+                { id: 'w5', fromNode: 'n_bus', fromPort: 'q1_s', toNode: 'n_kepsta', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'NYAF 16mm²', length: 0.5 },
+                { id: 'w6', fromNode: 'n_bus', fromPort: 'q1_t', toNode: 'n_kepsta', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'NYAF 16mm²', length: 0.5 },
+                { id: 'w7', fromNode: 'n_bus', fromPort: 'q2_r', toNode: 'n_audi', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w8', fromNode: 'n_bus', fromPort: 'q2_s', toNode: 'n_audi', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w9', fromNode: 'n_bus', fromPort: 'q2_t', toNode: 'n_audi', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w10', fromNode: 'n_bus', fromPort: 'q3_r', toNode: 'n_gdutama', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w11', fromNode: 'n_bus', fromPort: 'q3_s', toNode: 'n_gdutama', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w12', fromNode: 'n_bus', fromPort: 'q3_t', toNode: 'n_gdutama', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'Cu 20×3mm', length: 0.4 },
+                { id: 'w13', fromNode: 'n_bus', fromPort: 'q4_r', toNode: 'n_pemancar', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'Cu 25×4mm', length: 0.4 },
+                { id: 'w14', fromNode: 'n_bus', fromPort: 'q4_s', toNode: 'n_pemancar', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'Cu 25×4mm', length: 0.4 },
+                { id: 'w15', fromNode: 'n_bus', fromPort: 'q4_t', toNode: 'n_pemancar', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'Cu 25×4mm', length: 0.4 },
+                { id: 'w16', fromNode: 'n_bus', fromPort: 'spd_r', toNode: 'n_spd', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'NYAF 16mm²', length: 0.7 },
+                { id: 'w17', fromNode: 'n_bus', fromPort: 'spd_s', toNode: 'n_spd', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'NYAF 16mm²', length: 0.7 },
+                { id: 'w18', fromNode: 'n_bus', fromPort: 'spd_t', toNode: 'n_spd', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'NYAF 16mm²', length: 0.7 },
+                { id: 'wf1', fromNode: 'n_bus', fromPort: 'f_r', toNode: 'n_mcb_f1', toPort: 'in_r', kind: 'phase_r', tag: '', spec: 'NYAF 1.5mm²', length: 0.7 },
+                { id: 'wf2', fromNode: 'n_bus', fromPort: 'f_s', toNode: 'n_mcb_f1', toPort: 'in_s', kind: 'phase_s', tag: '', spec: 'NYAF 1.5mm²', length: 0.7 },
+                { id: 'wf3', fromNode: 'n_bus', fromPort: 'f_t', toNode: 'n_mcb_f1', toPort: 'in_t', kind: 'phase_t', tag: '', spec: 'NYAF 1.5mm²', length: 0.7 },
+                { id: 'w19', fromNode: 'n_spd', fromPort: 'in_n', toNode: 'n_neutral', toPort: 'top', kind: 'neutral', tag: 'SPD-N', spec: 'NYAF 16mm²', length: 1.4, waypoints: [[1215, 225], [1528, 225]] },
+                { id: 'w20', fromNode: 'n_spd', fromPort: 'pe', toNode: 'n_pe', toPort: 'top', kind: 'pe', tag: 'SPD-PE 16mm²', spec: 'NYAF 16mm²', length: 2.2, waypoints: [[1170, 42], [114, 42]] }
+              ]
+            },
+            {
+              id: 'sheet-aud',
+              name: 'SUB-AUD | Auditorium & Studio',
+              drawingNo: 'DWL-AV-002',
+              rev: 'C',
+              enclosure: { x: 48, y: 56, w: 1584, h: 780, title: 'SUB-PANEL AUDITORIUM & STUDIO — KLIK PERANGKAT UNTUK GANTI MODEL & EDIT PORT INPUT/OUTPUT' },
+              nodes: [
+                { id: 'a_sdp', type: 'subpanel', x: 100, y: 110, ref: 'SDP-AUD', label: 'SUB-PANEL AUD', rating: '100A 3P (dr Q2)', poles: '3P', voltage: 380, kw: 0, cable: 'NYY 4×35mm²', notes: 'Incoming dari MCCB Q2 Auditorium di MDP-01', targetSheetId: 'sheet-mdp' },
+                { id: 'a_ups', type: 'ups_unit', x: 100, y: 340, ref: 'UPS-AUD', label: 'UPS STUDIO 10kVA', rating: '10kVA Online', poles: '1P+N', voltage: 220, kw: 4.5, cable: 'NYM 3×6mm²', notes: 'Backup power critical load audio/video' },
+                {
+                  id: 'a_mix', type: 'audio_mixer', modelId: 'behringer_x32', x: 480, y: 100, ref: 'MIX-01', label: 'BEHRINGER X32 (FOH)',
+                  rating: '32-Ch Digital · 120W', poles: '1P', voltage: 220, kw: 0.12, cable: 'NYM 3×2.5mm²',
+                  notes: 'Klik untuk ganti preset model (Yamaha MG12XU / X32 / Broadcast) atau tambah/hapus port I/O sendiri',
+                  ports: clonePresetPorts('audio_mixer', 'behringer_x32')
+                },
+                {
+                  id: 'a_vsw', type: 'video_switcher', modelId: 'atem_tvs_sdi', x: 480, y: 390, ref: 'VSW-01', label: 'ATEM 8×SDI SWITCHER',
+                  rating: '8×3G-SDI · 150W', poles: '1P', voltage: 220, kw: 0.15, cable: 'NYM 3×2.5mm²',
+                  notes: 'Bisa diganti ke ATEM Mini 4×HDMI atau custom port di Inspector',
+                  ports: clonePresetPorts('video_switcher', 'atem_tvs_sdi')
+                },
+                {
+                  id: 'a_tx', type: 'transmitter', modelId: 'tx_fm_5kw', x: 1040, y: 100, ref: 'TX-01', label: 'PEMANCAR / STL 5kW',
+                  rating: '5kW RF · 3P 380V', poles: '3P', voltage: 380, kw: 12, cable: 'Belden 8451 / 7/8"',
+                  notes: 'Pemancar utama menerima feed AES/XLR dari Mixer',
+                  ports: clonePresetPorts('transmitter', 'tx_fm_5kw')
+                },
+                {
+                  id: 'a_sw', type: 'net_switch', modelId: 'sw_24p_poe', x: 1040, y: 390, ref: 'SW-AUD', label: 'SWITCH 24P DANTE/AV',
+                  rating: '370W PoE+ · 10G', poles: '1P', voltage: 220, kw: 0.37, cable: 'Cat6A S/FTP',
+                  notes: 'Jaringan Dante audio & kontrol ATEM',
+                  ports: clonePresetPorts('net_switch', 'sw_24p_poe')
+                }
+              ],
+              wires: [
+                { id: 'aw1', fromNode: 'a_sdp', fromPort: 'out1', toNode: 'a_ups', toPort: 'ac_in', kind: 'phase_r', tag: 'PWR-UPS', spec: 'NYM 3×6mm²', length: 8, waypoints: [[142, 260], [72, 260], [72, 392]] },
+                { id: 'aw2', fromNode: 'a_ups', fromPort: 'ac_out1', toNode: 'a_mix', toPort: 'pwr', kind: 'phase_r', tag: 'UPS-MIX', spec: 'NYM 3×2.5mm²', length: 12, waypoints: [[340, 372], [340, 170]] },
+                { id: 'aw3', fromNode: 'a_ups', fromPort: 'ac_out2', toNode: 'a_vsw', toPort: 'pwr', kind: 'phase_r', tag: 'UPS-VSW', spec: 'NYM 3×2.5mm²', length: 12, waypoints: [[380, 412], [380, 460]] },
+                { id: 'aw4', fromNode: 'a_mix', fromPort: 'aes_ebu', toNode: 'a_tx', toPort: 'aes_in', kind: 'audio', tag: 'AES3-PGM', spec: 'Belden 1800B', length: 25, waypoints: [[880, 222], [880, 222]] },
+                { id: 'aw5', fromNode: 'a_mix', fromPort: 'dante', toNode: 'a_sw', toPort: 'sfp1', kind: 'network', tag: 'DANTE PRI', spec: 'Cat6A S/FTP', length: 10, waypoints: [[860, 248], [860, 486]] },
+                { id: 'aw6', fromNode: 'a_vsw', fromPort: 'lan', toNode: 'a_sw', toPort: 'sfp2', kind: 'network', tag: 'ATEM-CTRL', spec: 'Cat6A UTP', length: 10, waypoints: [[900, 538], [900, 512]] }
+              ]
+            },
+            {
+              id: 'sheet-gdu',
+              name: 'SUB-GDU | Gedung Utama & Kantor',
+              drawingNo: 'DWL-IT-003',
+              rev: 'C',
+              enclosure: { x: 48, y: 56, w: 1584, h: 780, title: 'SUB-PANEL GEDUNG UTAMA & INFRASTRUKTUR IT KANTOR (DARI Q3 MDP-01)' },
+              nodes: [
+                { id: 'g_sdp', type: 'subpanel', x: 110, y: 130, ref: 'SDP-GDU', label: 'SUB-PANEL GDU', rating: '100A 3P (dr Q3)', poles: '3P', voltage: 380, kw: 0, cable: 'NYY 4×35mm²', notes: 'Incoming dari MCCB Q3 Gd. Utama di MDP-01', targetSheetId: 'sheet-mdp' },
+                { id: 'g_ups', type: 'ups_unit', x: 110, y: 380, ref: 'UPS-IT', label: 'UPS SERVER 6kVA', rating: '6kVA Online', poles: '1P+N', voltage: 220, kw: 3.2, cable: 'NYM 3×4mm²', notes: 'UPS khusus Rack Server & Core Network' },
+                { id: 'g_sw', type: 'net_switch', modelId: 'sw_24p_poe', x: 520, y: 150, ref: 'SW-CORE', label: 'CORE SWITCH KANTOR', rating: '24P PoE+ 370W', poles: '1P', voltage: 220, kw: 0.37, cable: 'Cat6A UTP', notes: 'Distribusi LAN lantai 1 & 2', ports: clonePresetPorts('net_switch', 'sw_24p_poe') },
+                { id: 'g_srv', type: 'server_rack', modelId: 'srv_2u_nas', x: 520, y: 420, ref: 'SRV-01', label: 'RACK SERVER & NAS', rating: '2.4kW / Dual PSU', poles: '1P', voltage: 220, kw: 2.4, cable: 'NYM 3×2.5mm²', notes: 'Server administrasi & arsip siaran', ports: clonePresetPorts('server_rack', 'srv_2u_nas') }
+              ],
+              wires: [
+                { id: 'gw1', fromNode: 'g_sdp', fromPort: 'out1', toNode: 'g_ups', toPort: 'ac_in', kind: 'phase_r', tag: 'PWR-SRV', spec: 'NYM 3×4mm²', length: 10, waypoints: [[152, 290], [78, 290], [78, 432]] },
+                { id: 'gw2', fromNode: 'g_ups', fromPort: 'ac_out1', toNode: 'g_sw', toPort: 'pwr', kind: 'phase_r', tag: 'UPS-SW', spec: 'NYM 3×2.5mm²', length: 4, waypoints: [[370, 412], [370, 220]] },
+                { id: 'gw3', fromNode: 'g_ups', fromPort: 'ac_out2', toNode: 'g_srv', toPort: 'psu1', kind: 'phase_r', tag: 'UPS-SRV', spec: 'NYM 3×2.5mm²', length: 4, waypoints: [[410, 452], [410, 490]] },
+                { id: 'gw4', fromNode: 'g_sw', fromPort: 'p17_24', toNode: 'g_srv', toPort: 'eth1', kind: 'network', tag: 'ETH-10GbE', spec: 'Cat6A Patch', length: 2, waypoints: [[870, 272], [870, 490]] }
+              ]
+            }
+          ]
+        };
+      }
+
+      // =========================================================================
+      // STATE & PERSISTENCE
+      // =========================================================================
+      const STORAGE_KEY = 'drawline_private_project_v3';
+      const PIN_KEY = 'drawline_private_pin_hash_v1';
+      const DEFAULT_PIN_HASH = '1c312413174ee44a1a23f106cd16b7f0c355b707d8e474555ebcaed1a353e443';
+      const SESSION_UNLOCK_KEY = 'drawline_unlocked_session_v1';
+      function getActivePinHash() { return localStorage.getItem(PIN_KEY) || DEFAULT_PIN_HASH; }
+
+      let project = loadProject();
+      let toolMode = 'select';
+      let selected = null;
+      let activeWireKind = 'audio';
+      let visibleLayers = { power: true, control: true, av: true, network: true };
+      let darkPaper = false;
+      let view = { x: 20, y: 12, scale: 0.65 };
+      let isPanning = false;
+      let panStart = { x: 0, y: 0, vx: 0, vy: 0 };
+      let draggingNode = null;
+      let wireDraft = null;
+      let undoStack = [];
+      let redoStack = [];
+
+      function loadProject() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.sheets) && p.sheets.length > 0) return p;
+          }
+        } catch (e) {}
+        return createDefaultProject();
+      }
+
+      function saveProject(pushHistory = false) {
+        if (pushHistory) {
+          undoStack.push(JSON.stringify(project));
+          if (undoStack.length > 40) undoStack.shift();
+          redoStack = [];
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+          const el = document.getElementById('autosave-indicator');
+          if (el) el.textContent = 'Tersimpan lokal · ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        } catch (e) {}
+      }
+
+      function getSheet() { return project.sheets.find(s => s.id === project.activeSheetId) || project.sheets[0]; }
+      function getStd() { return STANDARDS[project.standard] || STANDARDS.PUIL; }
+      function getWireColor(kind) {
+        const c = getStd().colors[kind] || '#475569';
+        if (darkPaper && (c === '#111827' || c === '#1e293b')) return '#e2e8f0';
+        return c;
+      }
+      function snap(v) { return Math.round(v / 10) * 10; }
+      function uid(p) { return p + '_' + Math.random().toString(36).slice(2, 8); }
+      function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+      function toast(msg) {
+        const box = document.getElementById('toast-box');
+        box.innerHTML = `<div class="px-3 py-1.5 rounded bg-[var(--foreground)] text-[var(--background)] text-xs shadow-lg">${escapeHtml(msg)}</div>`;
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => { box.innerHTML = ''; }, 2400);
+      }
+
+      // =========================================================================
+      // SVG RENDERER
+      // =========================================================================
+      const svg = document.getElementById('cad-svg');
+      const viewport = document.getElementById('viewport');
+      const enclosureLayer = document.getElementById('enclosure-layer');
+      const wiresLayer = document.getElementById('wires-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      const legendLayer = document.getElementById('legend-layer');
+      const titleBlockLayer = document.getElementById('title-block');
+      const zonesLayer = document.getElementById('sheet-zones');
+      const tempWire = document.getElementById('temp-wire');
+
+      function applyViewport() {
+        viewport.setAttribute('transform', `translate(${view.x}, ${view.y}) scale(${view.scale})`);
+        document.getElementById('zoom-readout').textContent = Math.round(view.scale * 100) + '%';
+      }
+
+      function clientToWorld(cx, cy) {
+        const rect = svg.getBoundingClientRect();
+        return { x: (cx - rect.left - view.x) / view.scale, y: (cy - rect.top - view.y) / view.scale };
+      }
+
+      function renderZones() {
+        let html = '';
+        ['1','2','3','4','5','6','7','8'].forEach((c, i) => {
+          const x = 24 + i * 204 + 102;
+          html += `<text x="${x}" y="17" text-anchor="middle">${c}</text><text x="${x}" y="1051" text-anchor="middle">${c}</text>`;
+        });
+        ['A','B','C','D','E'].forEach((r, i) => {
+          const y = 24 + i * 202 + 101;
+          html += `<text x="12" y="${y}" text-anchor="middle">${r}</text><text x="1668" y="${y}" text-anchor="middle">${r}</text>`;
+        });
+        zonesLayer.innerHTML = html;
+      }
+
+      function renderEnclosure() {
+        const enc = getSheet().enclosure;
+        if (!enc) { enclosureLayer.innerHTML = ''; return; }
+        const stroke = darkPaper ? '#334155' : '#94a3b8';
+        const bg = darkPaper ? 'rgba(15,23,42,0.45)' : 'rgba(248,250,252,0.55)';
+        const ink = darkPaper ? '#94a3b8' : '#334155';
+        enclosureLayer.innerHTML = `
+          <rect x="${enc.x}" y="${enc.y}" width="${enc.w}" height="${enc.h}" rx="6" fill="${bg}" stroke="${stroke}" stroke-width="1.8" stroke-dasharray="10,6"/>
+          <rect x="${enc.x + 14}" y="${enc.y - 10}" width="${Math.min(enc.w - 28, enc.title.length * 7.4 + 24)}" height="20" rx="3" fill="${darkPaper ? '#0b1220' : '#ffffff'}"/>
+          <text x="${enc.x + 24}" y="${enc.y + 4}" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace" fill="${ink}">${escapeHtml(enc.title)}</text>
+        `;
+      }
+
+      function renderLegend() {
+        const std = getStd();
+        const ink = darkPaper ? '#e2e8f0' : '#0f172a';
+        const bg = darkPaper ? '#111827' : '#f8fafc';
+        const border = darkPaper ? '#334155' : '#475569';
+        const items = [
+          { label: `Fasa ${std.phases.R}`, col: getWireColor('phase_r'), dash: '' },
+          { label: `Fasa ${std.phases.S}`, col: getWireColor('phase_s'), dash: '' },
+          { label: `Fasa ${std.phases.T}`, col: getWireColor('phase_t'), dash: '' },
+          { label: 'Netral (N)', col: getWireColor('neutral'), dash: '' },
+          { label: 'Ground (PE)', col: getWireColor('pe'), dash: '6,3' },
+          { label: 'Audio XLR/TRS', col: getWireColor('audio'), dash: '' },
+          { label: 'Video SDI/HDMI', col: getWireColor('video'), dash: '' },
+          { label: 'LAN / Dante / PoE', col: getWireColor('network'), dash: '' }
+        ];
+        legendLayer.innerHTML = `
+          <g transform="translate(48, 868)">
+            <rect x="0" y="0" width="660" height="148" fill="${bg}" stroke="${border}" stroke-width="1.4"/>
+            <line x1="0" y1="28" x2="660" y2="28" stroke="${border}" stroke-width="1"/>
+            <text x="12" y="19" font-size="12" font-weight="700" fill="${ink}">LEGENDA SIMBOL IEEE 315 / IEC 60617 &amp; KODE WARNA (${escapeHtml(std.name)})</text>
+            ${items.map((it, idx) => {
+              const col = Math.floor(idx / 4), row = idx % 4;
+              const x = 14 + col * 165, y = 48 + row * 24;
+              return `<line x1="${x}" y1="${y}" x2="${x + 30}" y2="${y}" stroke="${it.col}" stroke-width="3.2" ${it.dash ? `stroke-dasharray="${it.dash}"` : ''}/><text x="${x + 38}" y="${y + 4}" font-size="11.5" fill="${ink}">${it.label}</text>`;
+            }).join('')}
+            <line x1="350" y1="28" x2="350" y2="148" stroke="${border}" stroke-width="1"/>
+            <g transform="translate(364, 42)">
+              <line x1="12" y1="0" x2="12" y2="8" stroke="${ink}" stroke-width="1.8"/>
+              <line x1="8" y1="4" x2="16" y2="12" stroke="${ink}" stroke-width="1.5"/>
+              <line x1="16" y1="4" x2="8" y2="12" stroke="${ink}" stroke-width="1.5"/>
+              <path d="M 12 8 Q 22 18 12 28" fill="none" stroke="${ink}" stroke-width="2"/>
+              <line x1="12" y1="28" x2="12" y2="36" stroke="${ink}" stroke-width="1.8"/>
+              <text x="32" y="22" font-size="11.5" fill="${ink}">MCCB (IEEE 52)</text>
+            </g>
+            <g transform="translate(364, 92)">
+              <line x1="0" y1="18" x2="26" y2="18" stroke="${ink}" stroke-width="2"/>
+              <circle cx="13" cy="18" r="9" fill="none" stroke="${ink}" stroke-width="1.8"/>
+              <text x="32" y="22" font-size="11.5" fill="${ink}">CT Metering</text>
+            </g>
+            <g transform="translate(520, 42)">
+              <rect x="4" y="4" width="16" height="26" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+              <path d="M 12 8 L 8 18 L 15 18 L 11 27" fill="none" stroke="#dc2626" stroke-width="1.6"/>
+              <text x="28" y="22" font-size="11.5" fill="${ink}">SPD Arrester</text>
+            </g>
+            <g transform="translate(520, 92)">
+              <line x1="12" y1="4" x2="12" y2="16" stroke="#16a34a" stroke-width="2"/>
+              <line x1="2" y1="16" x2="22" y2="16" stroke="#16a34a" stroke-width="2"/>
+              <line x1="5" y1="21" x2="19" y2="21" stroke="#16a34a" stroke-width="2"/>
+              <line x1="9" y1="26" x2="15" y2="26" stroke="#16a34a" stroke-width="2"/>
+              <text x="28" y="22" font-size="11.5" fill="${ink}">Earth / PE</text>
+            </g>
+          </g>
+        `;
+      }
+
+      function renderTitleBlock() {
+        const sheet = getSheet();
+        const std = getStd();
+        const ink = darkPaper ? '#e2e8f0' : '#0f172a';
+        const muted = darkPaper ? '#94a3b8' : '#475569';
+        const bg = darkPaper ? '#111827' : '#f8fafc';
+        const border = darkPaper ? '#334155' : '#475569';
+        const today = new Date().toISOString().slice(0, 10);
+
+        titleBlockLayer.innerHTML = `
+          <g transform="translate(1152, 868)">
+            <rect x="0" y="0" width="480" height="148" fill="${bg}" stroke="${border}" stroke-width="1.5"/>
+            <line x1="0" y1="36" x2="480" y2="36" stroke="${border}" stroke-width="1"/>
+            <line x1="0" y1="88" x2="480" y2="88" stroke="${border}" stroke-width="1"/>
+            <line x1="250" y1="88" x2="250" y2="148" stroke="${border}" stroke-width="1"/>
+            <line x1="370" y1="88" x2="370" y2="148" stroke="${border}" stroke-width="1"/>
+            <text x="12" y="24" font-size="14" font-weight="700" fill="${ink}">DRAWLINE · ${escapeHtml(project.projectName)}</text>
+            <text x="12" y="54" font-size="10.5" fill="${muted}">JUDUL GAMBAR (DRAWING TITLE)</text>
+            <text x="12" y="75" font-size="13.5" font-weight="700" fill="${ink}">${escapeHtml(sheet.name)}</text>
+            <text x="12" y="106" font-size="10" fill="${muted}">STANDAR ACUAN</text>
+            <text x="12" y="124" font-size="12" font-weight="700" fill="${ink}">IEEE 315 · IEC 60617 · ${escapeHtml(std.name)}</text>
+            <text x="12" y="140" font-size="10.5" fill="${muted}">Akses: Privat Lokal · ${today}</text>
+            <text x="262" y="106" font-size="10" fill="${muted}">NO. GAMBAR</text>
+            <text x="262" y="128" font-size="13.5" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">${escapeHtml(sheet.drawingNo || 'DWL-001')}</text>
+            <text x="382" y="106" font-size="10" fill="${muted}">REVISI / SKALA</text>
+            <text x="382" y="128" font-size="13" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">REV ${escapeHtml(sheet.rev || 'C')} · NTS</text>
+          </g>
+        `;
+      }
+
+      function renderNodeSymbol(node, spec, geom) {
+        const w = geom.w, h = geom.h;
+        const ink = darkPaper ? '#e2e8f0' : '#0f172a';
+        const sub = darkPaper ? '#94a3b8' : '#475569';
+        const fillBg = darkPaper ? '#111827' : '#ffffff';
+        const isSel = selected && selected.kind === 'node' && selected.id === node.id;
+        const selStroke = isSel ? '#2563eb' : (darkPaper ? '#475569' : '#334155');
+        const selSw = isSel ? 2.6 : 1.5;
+        const std = getStd();
+
+        // DYNAMIC I/O CONNECTCAD / IEEE SCHEMATIC BLOCK (MIXER, SWITCHER, TX, SWITCH, SERVER, CUSTOM)
+        if (spec.dynamicIO) {
+          const accent = spec.accent || '#0d9488';
+          const leftPorts = geom.ports.filter(p => p.side === 'left');
+          const rightPorts = geom.ports.filter(p => p.side === 'right');
+          const headerBg = darkPaper ? '#1e293b' : '#f1f5f9';
+          const divider = darkPaper ? '#334155' : '#cbd5e1';
+
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="5" fill="${fillBg}" stroke="${isSel ? '#2563eb' : accent}" stroke-width="${isSel ? 2.8 : 1.8}"/>
+            <!-- Top Technical Header -->
+            <rect x="0" y="0" width="${w}" height="48" rx="5" fill="${headerBg}"/>
+            <rect x="0" y="0" width="6" height="48" rx="2" fill="${accent}"/>
+            <line x1="0" y1="48" x2="${w}" y2="48" stroke="${divider}" stroke-width="1.2"/>
+            <text x="14" y="18" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="${accent}">${escapeHtml(node.ref)} · ${escapeHtml(node.rating || '')}</text>
+            <text x="14" y="38" font-size="13" font-weight="700" fill="${ink}">${escapeHtml(node.label)}</text>
+            <!-- Center IN / OUT Column Divider -->
+            <line x1="${w / 2}" y1="48" x2="${w / 2}" y2="${h}" stroke="${divider}" stroke-width="1" stroke-dasharray="3,3"/>
+            <text x="12" y="61" font-size="9.5" font-weight="700" fill="${sub}">INPUT / POWER</text>
+            <text x="${w - 12}" y="61" text-anchor="end" font-size="9.5" font-weight="700" fill="${sub}">OUTPUT / LINK</text>
+            <!-- Labeled Physical Input Ports (Left) -->
+            ${leftPorts.map(pt => {
+              const col = getWireColor(pt.kind);
+              const badge = WIRE_SHORT[pt.kind] || 'IO';
+              return `
+                <line x1="0" y1="${pt.y}" x2="10" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
+                <rect x="11" y="${pt.y - 7}" width="26" height="14" rx="2" fill="${col}"/>
+                <text x="24" y="${pt.y + 3.5}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
+                <text x="42" y="${pt.y + 4}" font-size="10.5" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
+              `;
+            }).join('')}
+            <!-- Labeled Physical Output Ports (Right) -->
+            ${rightPorts.map(pt => {
+              const col = getWireColor(pt.kind);
+              const badge = WIRE_SHORT[pt.kind] || 'IO';
+              return `
+                <line x1="${w - 10}" y1="${pt.y}" x2="${w}" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
+                <rect x="${w - 37}" y="${pt.y - 7}" width="26" height="14" rx="2" fill="${col}"/>
+                <text x="${w - 24}" y="${pt.y + 3.5}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
+                <text x="${w - 42}" y="${pt.y + 4}" text-anchor="end" font-size="10.5" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
+              `;
+            }).join('')}
+          `;
+        }
+
+        // --- ELECTRICAL IEEE 315 SYMBOLS ---
+        if (node.type === 'busbar_3p') {
+          const cR = getWireColor('phase_r'), cS = getWireColor('phase_s'), cT = getWireColor('phase_t');
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="none" stroke="${isSel ? '#2563eb' : 'transparent'}" stroke-width="2" stroke-dasharray="5,3"/>
+            <rect x="0" y="14" width="${w}" height="12" rx="2" fill="${cR}"/>
+            <rect x="0" y="54" width="${w}" height="12" rx="2" fill="${cS}"/>
+            <rect x="0" y="94" width="${w}" height="12" rx="2" fill="${cT}"/>
+            <rect x="-32" y="10" width="26" height="20" rx="3" fill="${cR}"/><text x="-19" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${std.phases.R}</text>
+            <rect x="-32" y="50" width="26" height="20" rx="3" fill="${cS}"/><text x="-19" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${std.phases.S}</text>
+            <rect x="-32" y="90" width="26" height="20" rx="3" fill="${cT}"/><text x="-19" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${std.phases.T}</text>
+            <text x="${w + 10}" y="24" font-size="11.5" font-weight="700" fill="${cR}">L1/${std.phases.R}</text>
+            <text x="${w + 10}" y="64" font-size="11.5" font-weight="700" fill="#a16207">L2/${std.phases.S}</text>
+            <text x="${w + 10}" y="104" font-size="11.5" font-weight="700" fill="${ink}">L3/${std.phases.T}</text>
+            <text x="16" y="-8" font-size="12" font-weight="700" fill="${ink}">${escapeHtml(node.ref)} · ${escapeHtml(node.label)} (${escapeHtml(node.rating)})</text>
+          `;
+        }
+
+        if (node.type === 'ct_3p') {
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="none" stroke="${isSel ? '#2563eb' : 'transparent'}" stroke-width="2" stroke-dasharray="4,3"/>
+            ${[26, 66, 106].map(cy => `
+              <ellipse cx="38" cy="${cy}" rx="12" ry="15" fill="${fillBg}" fill-opacity="0.72" stroke="${ink}" stroke-width="2.2"/>
+              <path d="M 38 ${cy - 15} C 48 ${cy - 15}, 48 ${cy + 15}, 38 ${cy + 15}" fill="none" stroke="${ink}" stroke-width="2"/>
+              <circle cx="52" cy="${cy - 8}" r="2.2" fill="${ink}"/>
+            `).join('')}
+            <line x1="56" y1="106" x2="56" y2="10" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="50" y1="26" x2="56" y2="26" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="50" y1="66" x2="56" y2="66" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="50" y1="106" x2="56" y2="106" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="56" y1="10" x2="38" y2="10" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="38" y1="10" x2="38" y2="0" stroke="${ink}" stroke-width="1.6"/>
+            <rect x="-14" y="136" width="104" height="32" rx="3" fill="${fillBg}" stroke="${selStroke}" stroke-width="1"/>
+            <text x="38" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">${escapeHtml(node.ref)}</text>
+            <text x="38" y="163" text-anchor="middle" font-size="10.5" fill="${sub}">${escapeHtml(node.rating)}</text>
+          `;
+        }
+
+        if (node.type === 'main_mccb' || node.type === 'mccb_3p') {
+          const isMain = node.type === 'main_mccb';
+          const cols = [35, 70, 105];
+          const cCols = [getWireColor('phase_r'), getWireColor('phase_s'), getWireColor('phase_t')];
+          const feederArrow = node.feederDir === 'in_bottom'
+            ? `<path d="M 70 ${h + 50} L 70 ${h + 8} M 63 ${h + 18} L 70 ${h + 8} L 77 ${h + 18}" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+               <text x="70" y="${h + 66}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#dc2626">INCOMING PLN / ATS</text>
+               <text x="70" y="${h + 82}" text-anchor="middle" font-size="11" font-family="ui-monospace, monospace" fill="${sub}">${escapeHtml(node.cable || '')}</text>`
+            : node.feederDir === 'down'
+            ? `<line x1="35" y1="${h}" x2="35" y2="${h + 22}" stroke="${cCols[0]}" stroke-width="2.4"/>
+               <line x1="70" y1="${h}" x2="70" y2="${h + 22}" stroke="${cCols[1]}" stroke-width="2.4"/>
+               <line x1="105" y1="${h}" x2="105" y2="${h + 22}" stroke="${cCols[2]}" stroke-width="2.4"/>
+               <path d="M 35 ${h + 22} L 70 ${h + 34} L 105 ${h + 22}" fill="none" stroke="${ink}" stroke-width="1.8"/>
+               <path d="M 70 ${h + 34} L 70 ${h + 52} M 64 ${h + 44} L 70 ${h + 52} L 76 ${h + 44}" fill="none" stroke="${ink}" stroke-width="2"/>
+               <text x="70" y="${h + 68}" text-anchor="middle" font-size="11" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(node.cable || '')}</text>
+               ${node.kw > 0 ? `<text x="70" y="${h + 83}" text-anchor="middle" font-size="11" fill="${sub}">Beban: ${node.kw} kW (~${calcCircuitAmps(node).toFixed(0)}A)</text>` : ''}`
+            : node.feederDir === 'up'
+            ? `<path d="M 70 -28 L 70 -4 M 64 -20 L 70 -28 L 76 -20" fill="none" stroke="${ink}" stroke-width="2"/>
+               <text x="70" y="-34" text-anchor="middle" font-size="11" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">KE TAMAN · ${escapeHtml(node.cable || '')}</text>`
+            : '';
+
+          const drillBadge = node.targetSheetId ? `
+            <g class="drill-btn" data-target="${escapeHtml(node.targetSheetId)}" style="cursor:pointer;">
+              <rect x="${w - 26}" y="4" width="22" height="18" rx="3" fill="#2563eb"/>
+              <text x="${w - 15}" y="17" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">↗</text>
+            </g>` : '';
+
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${fillBg}" stroke="${isMain ? '#dc2626' : selStroke}" stroke-width="${isMain ? 2.2 : selSw}" stroke-dasharray="${isSel ? '' : '6,3'}"/>
+            ${cols.map((cx, i) => `
+              <line x1="${cx}" y1="0" x2="${cx}" y2="28" stroke="${cCols[i]}" stroke-width="2.6"/>
+              <line x1="${cx - 5}" y1="23" x2="${cx + 5}" y2="33" stroke="${ink}" stroke-width="1.8"/>
+              <line x1="${cx + 5}" y1="23" x2="${cx - 5}" y2="33" stroke="${ink}" stroke-width="1.8"/>
+              <path d="M ${cx} 28 Q ${cx + 14} 46 ${cx} 64" fill="none" stroke="${ink}" stroke-width="2.4"/>
+              <circle cx="${cx}" cy="64" r="2.5" fill="${ink}"/>
+              <polyline points="${cx},64 ${cx},74 ${cx + 6},74 ${cx + 6},84 ${cx},84 ${cx},92" fill="none" stroke="${ink}" stroke-width="1.8"/>
+              <line x1="${cx}" y1="92" x2="${cx}" y2="${h}" stroke="${cCols[i]}" stroke-width="2.6"/>
+            `).join('')}
+            <line x1="20" y1="46" x2="112" y2="46" stroke="${ink}" stroke-width="1.5" stroke-dasharray="4,3"/>
+            <rect x="8" y="39" width="12" height="14" rx="1" fill="${isMain ? '#dc2626' : ink}"/>
+            <rect x="4" y="${h - 26}" width="${w - 8}" height="22" rx="3" fill="${isMain ? '#dc2626' : '#0f172a'}"/>
+            <text x="${w / 2}" y="${h - 11}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="6" y="15" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" fill="${isMain ? '#dc2626' : sub}">${escapeHtml(node.rating)}</text>
+            ${drillBadge}${feederArrow}
+          `;
+        }
+
+        if (node.type === 'mcb_1p') {
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${fillBg}" stroke="${selStroke}" stroke-width="${selSw}" stroke-dasharray="4,3"/>
+            <line x1="38" y1="0" x2="38" y2="24" stroke="${ink}" stroke-width="2.2"/>
+            <line x1="33" y1="19" x2="43" y2="29" stroke="${ink}" stroke-width="1.8"/>
+            <line x1="43" y1="19" x2="33" y2="29" stroke="${ink}" stroke-width="1.8"/>
+            <path d="M 38 24 Q 52 40 38 56" fill="none" stroke="${ink}" stroke-width="2.2"/>
+            <polyline points="38,56 38,65 44,65 44,74 38,74 38,96" fill="none" stroke="${ink}" stroke-width="1.8"/>
+            <text x="38" y="-16" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="38" y="-4" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" fill="${sub}">${escapeHtml(node.rating)}</text>
+          `;
+        }
+
+        if (node.type === 'mcb_3p_ctrl') {
+          const cols = [25, 55, 85];
+          const cCols = [getWireColor('phase_r'), getWireColor('phase_s'), getWireColor('phase_t')];
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${fillBg}" stroke="${selStroke}" stroke-width="${selSw}" stroke-dasharray="4,3"/>
+            <line x1="25" y1="16" x2="85" y2="16" stroke="${ink}" stroke-width="1.8"/>
+            <line x1="55" y1="0" x2="55" y2="16" stroke="${ink}" stroke-width="1.8"/>
+            ${cols.map((cx, i) => `
+              <line x1="${cx}" y1="16" x2="${cx}" y2="30" stroke="${ink}" stroke-width="1.8"/>
+              <path d="M ${cx} 30 Q ${cx + 10} 44 ${cx} 58" fill="none" stroke="${ink}" stroke-width="2"/>
+              <line x1="${cx}" y1="58" x2="${cx}" y2="${h}" stroke="${cCols[i]}" stroke-width="2.2"/>
+            `).join('')}
+            <text x="${w / 2}" y="-16" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="${w / 2}" y="-4" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" fill="${sub}">${escapeHtml(node.rating)}</text>
+          `;
+        }
+
+        if (node.type === 'spd_3pn') {
+          const cols = [25, 55, 85, 115];
+          const cCols = [getWireColor('phase_r'), getWireColor('phase_s'), getWireColor('phase_t'), getWireColor('neutral')];
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${fillBg}" stroke="#dc2626" stroke-width="${isSel ? 2.6 : 1.6}"/>
+            <line x1="25" y1="18" x2="115" y2="18" stroke="#16a34a" stroke-width="2.4"/>
+            <line x1="70" y1="0" x2="70" y2="18" stroke="#16a34a" stroke-width="2.4"/>
+            ${cols.map((cx, i) => `
+              <line x1="${cx}" y1="18" x2="${cx}" y2="30" stroke="#16a34a" stroke-width="1.8"/>
+              <rect x="${cx - 10}" y="30" width="20" height="42" rx="2" fill="${i < 3 ? '#fef2f2' : '#eff6ff'}" stroke="${i < 3 ? '#dc2626' : '#2563eb'}" stroke-width="1.6"/>
+              <path d="M ${cx} 36 L ${cx - 4} 50 L ${cx + 3} 50 L ${cx - 1} 65" fill="none" stroke="${i < 3 ? '#dc2626' : '#2563eb'}" stroke-width="1.8"/>
+              <line x1="${cx}" y1="72" x2="${cx}" y2="${h}" stroke="${cCols[i]}" stroke-width="2.2"/>
+            `).join('')}
+            <text x="${w / 2}" y="-16" text-anchor="middle" font-size="11.5" font-weight="700" fill="#dc2626">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="${w / 2}" y="-4" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" fill="${sub}">${escapeHtml(node.rating)}</text>
+          `;
+        }
+
+        if (node.type === 'meter_panel') {
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="5" fill="${fillBg}" stroke="${selStroke}" stroke-width="${selSw}"/>
+            <rect x="10" y="10" width="${w - 20}" height="44" rx="3" fill="#0f172a"/>
+            <text x="18" y="28" font-size="12" font-family="ui-monospace, monospace" font-weight="700" fill="#38bdf8">380.2 V  50.0 Hz</text>
+            <text x="18" y="45" font-size="11" font-family="ui-monospace, monospace" fill="#4ade80">R/S/T · kW · cosφ</text>
+            <text x="${w / 2}" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="50" y="86" text-anchor="middle" font-size="9.5" font-family="ui-monospace, monospace" fill="${sub}">CT</text>
+            <text x="110" y="86" text-anchor="middle" font-size="9.5" font-family="ui-monospace, monospace" fill="${sub}">V-IN</text>
+          `;
+        }
+
+        if (node.type === 'busbar_pe' || node.type === 'busbar_n') {
+          const isPE = node.type === 'busbar_pe';
+          const barCol = isPE ? '#16a34a' : '#2563eb';
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${fillBg}" stroke="${selStroke}" stroke-width="${selSw}" stroke-dasharray="4,3"/>
+            <rect x="26" y="12" width="24" height="${h - 24}" rx="2" fill="${barCol}"/>
+            ${[28, 54, 80, 106, 132].map(cy => `<circle cx="38" cy="${cy}" r="4.5" fill="#ffffff" stroke="${barCol}" stroke-width="1.5"/>`).join('')}
+            ${isPE ? `
+              <line x1="38" y1="${h}" x2="38" y2="${h + 20}" stroke="#16a34a" stroke-width="2.4"/>
+              <line x1="18" y1="${h + 20}" x2="58" y2="${h + 20}" stroke="#16a34a" stroke-width="2.4"/>
+              <line x1="24" y1="${h + 27}" x2="52" y2="${h + 27}" stroke="#16a34a" stroke-width="2.4"/>
+              <line x1="31" y1="${h + 34}" x2="45" y2="${h + 34}" stroke="#16a34a" stroke-width="2.4"/>
+              <text x="38" y="${h + 50}" text-anchor="middle" font-size="11" font-weight="700" fill="#16a34a">EARTH ≤ 5Ω</text>
+            ` : `
+              <path d="M 38 ${h} L 38 ${h + 26} M 32 ${h + 18} L 38 ${h + 26} L 44 ${h + 18}" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+              <text x="38" y="${h + 42}" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">NETRAL OUT</text>
+            `}
+            <text x="38" y="-20" text-anchor="middle" font-size="12" font-weight="700" fill="${barCol}">${escapeHtml(node.ref)}</text>
+            <text x="38" y="-6" text-anchor="middle" font-size="11" font-weight="600" fill="${ink}">${escapeHtml(node.label)}</text>
+          `;
+        }
+
+        if (node.type === 'ups_unit') {
+          return `
+            <rect x="0" y="0" width="${w}" height="${h}" rx="5" fill="${fillBg}" stroke="#ca8a04" stroke-width="${isSel ? 2.6 : 1.8}"/>
+            <rect x="20" y="16" width="44" height="36" fill="none" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="20" y1="52" x2="64" y2="16" stroke="${ink}" stroke-width="1.4"/>
+            <text x="26" y="30" font-size="11" font-weight="700" fill="${ink}">~</text>
+            <text x="50" y="47" font-size="11" font-weight="700" fill="${ink}">=</text>
+            <line x1="64" y1="34" x2="106" y2="34" stroke="${ink}" stroke-width="1.8"/>
+            <rect x="106" y="16" width="44" height="36" fill="none" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="106" y1="52" x2="150" y2="16" stroke="${ink}" stroke-width="1.4"/>
+            <text x="112" y="30" font-size="11" font-weight="700" fill="${ink}">=</text>
+            <text x="136" y="47" font-size="11" font-weight="700" fill="${ink}">~</text>
+            <line x1="85" y1="34" x2="85" y2="54" stroke="${ink}" stroke-width="1.6"/>
+            <line x1="75" y1="54" x2="95" y2="54" stroke="${ink}" stroke-width="2.2"/>
+            <line x1="79" y1="60" x2="91" y2="60" stroke="${ink}" stroke-width="1.4"/>
+            <text x="${w / 2}" y="80" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.ref)} · ${escapeHtml(node.label)}</text>
+            <text x="${w / 2}" y="95" text-anchor="middle" font-size="10.5" fill="${sub}">${escapeHtml(node.rating)}</text>
+          `;
+        }
+
+        // subpanel
+        const drillBadge = node.targetSheetId ? `
+          <g class="drill-btn" data-target="${escapeHtml(node.targetSheetId)}" style="cursor:pointer;">
+            <rect x="${w - 26}" y="4" width="22" height="18" rx="3" fill="#2563eb"/>
+            <text x="${w - 15}" y="17" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">↗</text>
+          </g>` : '';
+        return `
+          <rect x="0" y="0" width="${w}" height="${h}" rx="5" fill="${fillBg}" stroke="#dc2626" stroke-width="${isSel ? 2.6 : 1.8}"/>
+          <line x1="20" y1="28" x2="${w - 20}" y2="28" stroke="#dc2626" stroke-width="3.5"/>
+          <line x1="${w / 2}" y1="0" x2="${w / 2}" y2="28" stroke="#dc2626" stroke-width="2.4"/>
+          ${[42, 85, 128].map(cx => `
+            <line x1="${cx}" y1="28" x2="${cx}" y2="42" stroke="${ink}" stroke-width="1.8"/>
+            <path d="M ${cx} 42 Q ${cx + 9} 52 ${cx} 62" fill="none" stroke="${ink}" stroke-width="2"/>
+            <line x1="${cx}" y1="62" x2="${cx}" y2="${h}" stroke="${ink}" stroke-width="1.8"/>
+          `).join('')}
+          <text x="10" y="18" font-size="11" font-weight="700" fill="#dc2626">${escapeHtml(node.ref)}</text>
+          <text x="${w / 2}" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.label)}</text>
+          ${drillBadge}
+        `;
+      }
+
+      function getPortPos(node, portId) {
+        const geom = getNodeGeometry(node);
+        const p = geom.ports.find(pt => pt.id === portId) || geom.ports[0];
+        return p ? { x: node.x + p.x, y: node.y + p.y } : { x: node.x, y: node.y };
+      }
+
+      function buildWirePath(p1, p2, waypoints) {
+        if (Array.isArray(waypoints) && waypoints.length > 0) {
+          const pts = [p1, ...waypoints.map(w => ({ x: w[0], y: w[1] })), p2];
+          return pts.map((pt, i) => (i === 0 ? `M ${pt.x} ${pt.y}` : `L ${pt.x} ${pt.y}`)).join(' ');
+        }
+        if (Math.abs(p1.x - p2.x) < 4 || Math.abs(p1.y - p2.y) < 4) {
+          return `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
+        }
+        const midX = p1.x + (p2.x - p1.x) / 2;
+        return `M ${p1.x} ${p1.y} L ${midX} ${p1.y} L ${midX} ${p2.y} L ${p2.x} ${p2.y}`;
+      }
+
+      function getWireLabelPos(p1, p2, waypoints) {
+        if (Array.isArray(waypoints) && waypoints.length >= 2) {
+          return { x: (waypoints[0][0] + waypoints[1][0]) / 2, y: (waypoints[0][1] + waypoints[1][1]) / 2 };
+        }
+        return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      }
+
+      function renderCanvas() {
+        const sheet = getSheet();
+        const nodeMap = Object.fromEntries(sheet.nodes.map(n => [n.id, n]));
+        renderEnclosure();
+
+        let wiresHtml = '';
+        for (const w of sheet.wires) {
+          const layer = WIRE_LAYERS[w.kind] || 'power';
+          if (!visibleLayers[layer]) continue;
+          const n1 = nodeMap[w.fromNode], n2 = nodeMap[w.toNode];
+          if (!n1 || !n2) continue;
+          const p1 = getPortPos(n1, w.fromPort), p2 = getPortPos(n2, w.toPort);
+          const d = buildWirePath(p1, p2, w.waypoints);
+          const col = getWireColor(w.kind);
+          const isSel = selected && selected.kind === 'wire' && selected.id === w.id;
+          const sw = w.kind === '3phase' ? 3.8 : 2.6;
+          const dash = w.kind === 'pe' ? '8,4' : (w.kind === 'control' ? '5,3' : '');
+          const lp = getWireLabelPos(p1, p2, w.waypoints);
+          const tagW = w.tag ? Math.max(54, w.tag.length * 7 + 12) : 0;
+
+          wiresHtml += `
+            <g data-wire-id="${w.id}">
+              <path d="${d}" fill="none" stroke="transparent" stroke-width="14" class="wire-hit"/>
+              <path d="${d}" fill="none" stroke="${isSel ? '#2563eb' : col}" stroke-width="${isSel ? sw + 1.5 : sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" class="wire-visible" pointer-events="none"/>
+              <circle cx="${p1.x}" cy="${p1.y}" r="4.2" fill="${col}" pointer-events="none"/>
+              <circle cx="${p2.x}" cy="${p2.y}" r="4.2" fill="${col}" pointer-events="none"/>
+              ${w.tag ? `
+                <rect x="${lp.x - tagW / 2}" y="${lp.y - 9}" width="${tagW}" height="18" rx="3" fill="${darkPaper ? '#0b1220' : '#ffffff'}" stroke="${col}" stroke-width="1.2" pointer-events="none"/>
+                <text x="${lp.x}" y="${lp.y + 4}" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" fill="${col}" pointer-events="none">${escapeHtml(w.tag)}</text>
+              ` : ''}
+            </g>
+          `;
+        }
+        wiresLayer.innerHTML = wiresHtml;
+
+        const sortedNodes = [...sheet.nodes].sort((a, b) => (a.type === 'busbar_3p' ? -1 : b.type === 'busbar_3p' ? 1 : 0));
+        let nodesHtml = '';
+        for (const node of sortedNodes) {
+          const spec = CATALOG_MAP[node.type];
+          if (!spec) continue;
+          const geom = getNodeGeometry(node);
+          const portsHtml = geom.ports.map(pt => {
+            const pCol = getWireColor(pt.kind);
+            return `
+              <circle cx="${pt.x}" cy="${pt.y}" r="${node.type === 'busbar_3p' ? 3.8 : 4.8}" fill="${darkPaper ? '#0b1220' : '#ffffff'}" stroke="${pCol}" stroke-width="2"
+                class="port-hit" data-node-id="${node.id}" data-port-id="${pt.id}" data-port-kind="${pt.kind}">
+                <title>${escapeHtml(node.ref)} : ${escapeHtml(pt.label)} (${WIRE_LABELS[pt.kind] || pt.kind})</title>
+              </circle>
+            `;
+          }).join('');
+          nodesHtml += `
+            <g class="node-group" data-node-id="${node.id}" transform="translate(${node.x}, ${node.y})">
+              ${renderNodeSymbol(node, spec, geom)}
+              ${portsHtml}
+            </g>
+          `;
+        }
+        nodesLayer.innerHTML = nodesHtml;
+
+        renderLegend();
+        renderTitleBlock();
+        updateLoadSummary();
+        renderInspector();
+      }
+
+      // =========================================================================
+      // IEEE 141 LOAD CALCULATOR
+      // =========================================================================
+      function calcCircuitAmps(node) {
+        const kw = Number(node.kw) || 0;
+        if (kw <= 0) return 0;
+        const v = Number(node.voltage) || 380;
+        return (String(node.poles || '').includes('3P') || v >= 380)
+          ? (kw * 1000) / (Math.sqrt(3) * v * 0.85)
+          : (kw * 1000) / (v * 0.85);
+      }
+
+      function parseRatingAmps(s) {
+        const m = String(s || '').match(/(\d+(?:\.\d+)?)\s*A/i);
+        return m ? parseFloat(m[1]) : 0;
+      }
+
+      function updateLoadSummary() {
+        const sheet = getSheet();
+        let totalKw = 0, mainRating = 0;
+        sheet.nodes.forEach(n => {
+          totalKw += Number(n.kw) || 0;
+          if (n.type === 'main_mccb') mainRating = Math.max(mainRating, parseRatingAmps(n.rating));
+        });
+        const totalAmps = totalKw > 0 ? (totalKw * 1000) / (Math.sqrt(3) * 380 * 0.85) : 0;
+        const badge = document.getElementById('load-badge');
+        if (mainRating > 0 && totalAmps > mainRating * 0.8) {
+          badge.classList.add('text-red-500');
+          badge.textContent = `Total: ${totalKw.toFixed(1)} kW (~${totalAmps.toFixed(0)} A) ⚠ >80% IEEE 141`;
+        } else {
+          badge.classList.remove('text-red-500');
+          badge.textContent = `Total Beban: ${totalKw.toFixed(1)} kW (~${totalAmps.toFixed(0)} A)`;
+        }
+      }
+
+      // =========================================================================
+      // SIDEBARS, CUSTOM DEVICE CREATOR & DYNAMIC PORT INSPECTOR
+      // =========================================================================
+      function renderLibrary(filter = '') {
+        const container = document.getElementById('lib-list');
+        const q = filter.trim().toLowerCase();
+        const groups = {};
+        CATALOG.forEach(it => {
+          if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q)) return;
+          (groups[it.category] ||= []).push(it);
+        });
+        let html = '';
+        for (const [cat, items] of Object.entries(groups)) {
+          html += `<div>
+            <div class="text-[11px] font-semibold text-[var(--muted-foreground)] uppercase tracking-wider mb-1.5 px-1">${escapeHtml(cat)}</div>
+            <div class="space-y-1">
+              ${items.map(it => `
+                <button data-add-type="${it.type}" class="w-full text-left px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition flex items-center justify-between gap-2 text-xs">
+                  <span class="font-medium truncate">${escapeHtml(it.name)}</span>
+                  <span class="font-mono text-[var(--muted-foreground)]">+</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>`;
+        }
+        container.innerHTML = html || `<div class="text-xs text-[var(--muted-foreground)] p-2">Tidak ditemukan.</div>`;
+        container.querySelectorAll('[data-add-type]').forEach(btn => btn.addEventListener('click', () => addComponentToCenter(btn.dataset.addType)));
+      }
+
+      function renderLayerFilters() {
+        const wrap = document.getElementById('layer-filters');
+        wrap.innerHTML = LAYER_META.map(l => `
+          <button data-layer="${l.id}" class="px-2 py-0.5 rounded border text-[11px] flex items-center gap-1 ${visibleLayers[l.id] ? 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]' : 'opacity-40 border-dashed border-[var(--border)]'}">
+            <span class="w-2 h-2 rounded-full" style="background:${l.color}"></span><span>${l.label}</span>
+          </button>
+        `).join('');
+        wrap.querySelectorAll('[data-layer]').forEach(b => b.addEventListener('click', () => {
+          visibleLayers[b.dataset.layer] = !visibleLayers[b.dataset.layer];
+          renderLayerFilters();
+          renderCanvas();
+        }));
+      }
+
+      function addComponentToCenter(type, customOpts = null) {
+        const spec = CATALOG_MAP[type];
+        if (!spec) return;
+        const sheet = getSheet();
+        const rect = svg.getBoundingClientRect();
+        const center = clientToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        const count = sheet.nodes.filter(n => n.type === type).length + 1;
+        const presets = DEVICE_PRESETS[type] || [];
+        const firstPreset = presets[0];
+
+        const newNode = {
+          id: uid('n'), type,
+          x: snap(Math.max(50, Math.min(1320, center.x - (spec.w || 260) / 2))),
+          y: snap(Math.max(50, Math.min(680, center.y - 80))),
+          ref: customOpts?.ref || (spec.defaultRef + '-' + count),
+          label: customOpts?.label || (firstPreset ? firstPreset.name.split('(')[0].trim().toUpperCase() : spec.name.split('(')[0].trim().toUpperCase()),
+          rating: customOpts?.rating || (firstPreset ? firstPreset.rating : spec.defaultRating),
+          poles: spec.defaultPoles,
+          voltage: spec.defaultVoltage,
+          kw: customOpts?.kw ?? (firstPreset ? firstPreset.kw : spec.defaultKw),
+          cable: '', notes: '',
+          ...(spec.dynamicIO ? {
+            modelId: firstPreset ? firstPreset.id : '',
+            ports: customOpts?.ports || clonePresetPorts(type, firstPreset?.id)
+          } : {})
+        };
+        saveProject(true);
+        sheet.nodes.push(newNode);
+        selected = { kind: 'node', id: newNode.id };
+        // Ensure right inspector is open so user can immediately tweak model/ports!
+        document.getElementById('right-drawer').classList.remove('hidden');
+        saveProject();
+        renderCanvas();
+        toast(`Ditambahkan: ${newNode.ref}`);
+      }
+
+      function renderInspector() {
+        const body = document.getElementById('inspector-body');
+        const sheet = getSheet();
+        if (!selected) {
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)] space-y-2">
+                <div class="font-semibold">Properti Sheet Aktif</div>
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Nama Project</span>
+                  <input id="inp-proj-name" type="text" value="${escapeHtml(project.projectName)}" class="w-full px-2 py-1.5 rounded bg-[var(--card)] border border-[var(--border)]"/>
+                </label>
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Judul Sheet</span>
+                  <input id="inp-sheet-name" type="text" value="${escapeHtml(sheet.name)}" class="w-full px-2 py-1.5 rounded bg-[var(--card)] border border-[var(--border)]"/>
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">No. Gambar</span>
+                    <input id="inp-sheet-no" type="text" value="${escapeHtml(sheet.drawingNo || '')}" class="w-full px-2 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono"/>
+                  </label>
+                  <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Revisi</span>
+                    <input id="inp-sheet-rev" type="text" value="${escapeHtml(sheet.rev || 'C')}" class="w-full px-2 py-1.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono"/>
+                  </label>
+                </div>
+              </div>
+              <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-[11px] text-[var(--muted-foreground)]">
+                <div class="font-semibold text-[var(--foreground)]">Port Input/Output Dinamis:</div>
+                <div>• Klik <strong>Mixer, Switcher, Switch, atau Pemancar</strong> di sheet Studio/Kantor untuk memilih <strong>Model Perangkat</strong> atau <strong>tambah/edit/hapus port Input &amp; Output</strong> sesuai alat aslinya.</div>
+                <div>• Klik ikon <span class="px-1 rounded bg-blue-600 text-white">↗</span> pada Q2/Q3 untuk lompat ke Sub-Panel.</div>
+              </div>
+              <button id="btn-reset-demo" class="w-full py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs text-[var(--muted-foreground)]">Reset ke Template Awal</button>
+            </div>
+          `;
+          body.querySelector('#inp-proj-name').addEventListener('input', e => { project.projectName = e.target.value; saveProject(); renderTitleBlock(); });
+          body.querySelector('#inp-sheet-name').addEventListener('input', e => { sheet.name = e.target.value; saveProject(); renderSheetTabs(); renderTitleBlock(); });
+          body.querySelector('#inp-sheet-no').addEventListener('input', e => { sheet.drawingNo = e.target.value; saveProject(); renderTitleBlock(); });
+          body.querySelector('#inp-sheet-rev').addEventListener('input', e => { sheet.rev = e.target.value; saveProject(); renderTitleBlock(); });
+          body.querySelector('#btn-reset-demo').addEventListener('click', () => {
+            if (confirm('Reset seluruh sheet ke template awal?')) {
+              saveProject(true); project = createDefaultProject(); selected = null; saveProject(); renderAll();
+            }
+          });
+          return;
+        }
+
+        if (selected.kind === 'node') {
+          const node = sheet.nodes.find(n => n.id === selected.id);
+          if (!node) { selected = null; renderInspector(); return; }
+          const spec = CATALOG_MAP[node.type];
+          const presets = DEVICE_PRESETS[node.type] || [];
+          const estAmps = calcCircuitAmps(node);
+          const rateA = parseRatingAmps(node.rating);
+          const over = rateA > 0 && estAmps > rateA * 0.8;
+
+          let portEditorHtml = '';
+          if (spec && spec.dynamicIO) {
+            if (!Array.isArray(node.ports)) node.ports = clonePresetPorts(node.type, node.modelId);
+            portEditorHtml = `
+              <div class="pt-2 border-t border-[var(--border)] space-y-2">
+                ${presets.length > 0 ? `
+                  <label class="block space-y-1">
+                    <span class="font-semibold text-[var(--foreground)]">Jenis / Model Perangkat</span>
+                    <select id="sel-device-preset" class="w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                      <option value="">— Custom / Manual —</option>
+                      ${presets.map(p => `<option value="${p.id}" ${node.modelId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+                    </select>
+                  </label>
+                ` : ''}
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-semibold text-[var(--foreground)]">Port Input &amp; Output (${node.ports.length})</span>
+                  <button id="btn-add-port" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium">+ Port</button>
+                </div>
+                <div class="space-y-1.5 max-h-60 overflow-y-auto thin-scroll pr-1">
+                  ${node.ports.map((pt, idx) => `
+                    <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--border)] space-y-1">
+                      <div class="flex items-center gap-1">
+                        <input data-pidx="${idx}" data-pfield="label" type="text" value="${escapeHtml(pt.label)}" class="flex-1 min-w-0 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[11px]" placeholder="Nama Port (mis. MIC 1)"/>
+                        <button data-pdel="${idx}" title="Hapus port" class="px-1.5 py-0.5 rounded text-red-500 hover:bg-red-500/10 text-[11px]">✕</button>
+                      </div>
+                      <div class="grid grid-cols-2 gap-1">
+                        <select data-pidx="${idx}" data-pfield="side" class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[11px]">
+                          <option value="left" ${pt.side === 'left' ? 'selected' : ''}>Kiri (INPUT)</option>
+                          <option value="right" ${pt.side === 'right' ? 'selected' : ''}>Kanan (OUTPUT)</option>
+                        </select>
+                        <select data-pidx="${idx}" data-pfield="kind" class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[11px]">
+                          ${Object.entries(WIRE_LABELS).map(([k, v]) => `<option value="${k}" ${pt.kind === k ? 'selected' : ''}>${v}</option>`).join('')}
+                        </select>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          body.innerHTML = `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                <span class="font-semibold truncate">${escapeHtml(spec?.name || node.type)}</span>
+                <button id="btn-del-sel" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] shrink-0">Hapus</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Ref (IEEE)</span>
+                  <input data-field="ref" type="text" value="${escapeHtml(node.ref)}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+                </label>
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Pole</span>
+                  <input data-field="poles" type="text" value="${escapeHtml(node.poles || '')}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+                </label>
+              </div>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Nama / Merek &amp; Tipe Alat</span>
+                <input data-field="label" type="text" value="${escapeHtml(node.label)}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-semibold"/>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Rating / Spesifikasi</span>
+                <input data-field="rating" type="text" value="${escapeHtml(node.rating || '')}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Tegangan (V)</span>
+                  <input data-field="voltage" type="number" value="${Number(node.voltage) || 0}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+                </label>
+                <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Beban (kW)</span>
+                  <input data-field="kw" type="number" step="0.01" value="${Number(node.kw) || 0}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+                </label>
+              </div>
+              ${estAmps > 0 ? `<div class="p-2 rounded border text-[11px] font-mono ${over ? 'border-red-500 text-red-500 bg-red-500/10' : 'border-[var(--border)] bg-[var(--background)]'}">Arus Est.: <strong>${estAmps.toFixed(1)} A</strong>${over ? ' · ⚠ >80% IEEE 141' : ''}</div>` : ''}
+              ${portEditorHtml}
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Kabel Feeder</span>
+                <input data-field="cable" type="text" value="${escapeHtml(node.cable || '')}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Link Sub-Diagram</span>
+                <select data-field="targetSheetId" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">
+                  <option value="">— Tidak ada —</option>
+                  ${project.sheets.filter(s => s.id !== sheet.id).map(s => `<option value="${s.id}" ${node.targetSheetId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                </select>
+              </label>
+              ${node.targetSheetId ? `<button id="btn-jump-sheet" class="w-full py-1.5 rounded bg-blue-600 text-white text-xs font-medium">Buka Sub-Diagram ↗</button>` : ''}
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Catatan</span>
+                <textarea data-field="notes" rows="2" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">${escapeHtml(node.notes || '')}</textarea>
+              </label>
+            </div>
+          `;
+
+          body.querySelectorAll('[data-field]').forEach(inp => inp.addEventListener('input', e => {
+            const f = inp.dataset.field;
+            node[f] = (f === 'voltage' || f === 'kw') ? parseFloat(e.target.value) || 0 : e.target.value;
+            saveProject(); renderCanvas();
+          }));
+          body.querySelector('#btn-del-sel').addEventListener('click', deleteSelected);
+          const j = body.querySelector('#btn-jump-sheet');
+          if (j) j.addEventListener('click', () => switchSheet(node.targetSheetId));
+
+          // Preset model switcher
+          const presetSel = body.querySelector('#sel-device-preset');
+          if (presetSel) {
+            presetSel.addEventListener('change', e => {
+              const pid = e.target.value;
+              const p = presets.find(x => x.id === pid);
+              if (!p) return;
+              saveProject(true);
+              node.modelId = p.id;
+              node.label = p.name.toUpperCase();
+              node.rating = p.rating;
+              node.kw = p.kw;
+              node.ports = p.ports.map(pt => ({ ...pt }));
+              saveProject();
+              renderCanvas();
+              toast(`Model diubah ke ${p.name}`);
+            });
+          }
+
+          // Add / Edit / Delete individual ports
+          const addBtn = body.querySelector('#btn-add-port');
+          if (addBtn) {
+            addBtn.addEventListener('click', () => {
+              saveProject(true);
+              node.modelId = '';
+              node.ports.push({ id: uid('p'), side: 'right', label: 'PORT ' + (node.ports.length + 1), kind: 'audio' });
+              saveProject();
+              renderCanvas();
+            });
+          }
+          body.querySelectorAll('[data-pidx]').forEach(el => {
+            el.addEventListener('input', e => {
+              const idx = Number(el.dataset.pidx);
+              const f = el.dataset.pfield;
+              node.modelId = '';
+              node.ports[idx][f] = e.target.value;
+              saveProject();
+              renderCanvas();
+            });
+          });
+          body.querySelectorAll('[data-pdel]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.dataset.pdel);
+              const removed = node.ports[idx];
+              saveProject(true);
+              node.modelId = '';
+              node.ports.splice(idx, 1);
+              sheet.wires = sheet.wires.filter(w => !( (w.fromNode === node.id && w.fromPort === removed.id) || (w.toNode === node.id && w.toPort === removed.id) ));
+              saveProject();
+              renderCanvas();
+            });
+          });
+          return;
+        }
+
+        if (selected.kind === 'wire') {
+          const w = sheet.wires.find(x => x.id === selected.id);
+          if (!w) { selected = null; renderInspector(); return; }
+          body.innerHTML = `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                <span class="font-semibold">Properti Kabel</span>
+                <button id="btn-del-sel" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px]">Hapus</button>
+              </div>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Tag Kabel</span>
+                <input data-wfield="tag" type="text" value="${escapeHtml(w.tag || '')}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Tipe Fasa / Sinyal</span>
+                <select data-wfield="kind" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">
+                  ${Object.entries(WIRE_LABELS).map(([k, v]) => `<option value="${k}" ${w.kind === k ? 'selected' : ''}>${v}</option>`).join('')}
+                </select>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Spesifikasi Kabel</span>
+                <input data-wfield="spec" type="text" value="${escapeHtml(w.spec || '')}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Panjang (m)</span>
+                <input data-wfield="length" type="number" step="0.5" value="${Number(w.length) || 0}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+            </div>
+          `;
+          body.querySelectorAll('[data-wfield]').forEach(inp => inp.addEventListener('input', e => {
+            const f = inp.dataset.wfield;
+            w[f] = f === 'length' ? parseFloat(e.target.value) || 0 : e.target.value;
+            saveProject(); renderCanvas();
+          }));
+          body.querySelector('#btn-del-sel').addEventListener('click', deleteSelected);
+        }
+      }
+
+      // Custom Device Wizard Modal
+      document.getElementById('btn-new-custom').addEventListener('click', () => {
+        openModal('Buat Perangkat Custom (Tentukan Input & Output Sendiri)', `
+          <div class="space-y-3 max-w-xl">
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Kode Ref</span>
+                <input id="cd-ref" type="text" value="MIX-02" class="w-full px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Daya (kW)</span>
+                <input id="cd-kw" type="number" step="0.01" value="0.1" class="w-full px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
+              </label>
+            </div>
+            <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Merek &amp; Nama Perangkat</span>
+              <input id="cd-label" type="text" placeholder="cth: ALLEN &amp; HEATH SQ-5 / YAMAHA TF3 / PROCESSOR DBX" class="w-full px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--border)]"/>
+            </label>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Daftar Port INPUT (1 baris = 1 port)</span>
+                <textarea id="cd-ins" rows="5" class="w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">AC 220V IN
+MIC 1-8 (XLR)
+LINE IN (TRS)
+DANTE IN</textarea>
+              </label>
+              <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Daftar Port OUTPUT (1 baris = 1 port)</span>
+                <textarea id="cd-outs" rows="5" class="w-full px-2 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">MAIN L/R (XLR)
+AUX 1-4 (XLR)
+MONITOR OUT
+CTRL LAN</textarea>
+              </label>
+            </div>
+            <button id="cd-create" class="px-4 py-2 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Tambahkan ke Kanvas</button>
+          </div>
+        `);
+        document.getElementById('cd-create').addEventListener('click', () => {
+          const guessKind = txt => {
+            const t = txt.toLowerCase();
+            if (t.includes('3p') || t.includes('380')) return '3phase';
+            if (t.includes('ac') || t.includes('psu') || t.includes('pwr') || t.includes('220')) return 'phase_r';
+            if (t.includes('pe') || t.includes('gnd') || t.includes('ground')) return 'pe';
+            if (t.includes('sdi') || t.includes('hdmi') || t.includes('vid') || t.includes('cam')) return 'video';
+            if (t.includes('rf') || t.includes('ant')) return 'rf';
+            if (t.includes('lan') || t.includes('dante') || t.includes('eth') || t.includes('poe') || t.includes('sfp')) return 'network';
+            if (t.includes('dmx')) return 'dmx';
+            return 'audio';
+          };
+          const ins = document.getElementById('cd-ins').value.split('\n').map(s => s.trim()).filter(Boolean).map(l => ({ id: uid('pi'), side: 'left', label: l, kind: guessKind(l) }));
+          const outs = document.getElementById('cd-outs').value.split('\n').map(s => s.trim()).filter(Boolean).map(l => ({ id: uid('po'), side: 'right', label: l, kind: guessKind(l) }));
+          addComponentToCenter('custom_device', {
+            ref: document.getElementById('cd-ref').value.trim() || 'EQ-1',
+            label: (document.getElementById('cd-label').value.trim() || 'CUSTOM DEVICE').toUpperCase(),
+            rating: `${ins.length} IN / ${outs.length} OUT`,
+            kw: parseFloat(document.getElementById('cd-kw').value) || 0,
+            ports: [...ins, ...outs]
+          });
+          closeModal();
+        });
+      });
+
+      function deleteSelected() {
+        if (!selected) return;
+        const sheet = getSheet();
+        saveProject(true);
+        if (selected.kind === 'node') {
+          sheet.nodes = sheet.nodes.filter(n => n.id !== selected.id);
+          sheet.wires = sheet.wires.filter(w => w.fromNode !== selected.id && w.toNode !== selected.id);
+        } else {
+          sheet.wires = sheet.wires.filter(w => w.id !== selected.id);
+        }
+        selected = null; saveProject(); renderCanvas();
+      }
+
+      function renderSheetTabs() {
+        const wrap = document.getElementById('sheet-tabs');
+        wrap.innerHTML = project.sheets.map(s => {
+          const active = s.id === project.activeSheetId;
+          return `<button data-sheet-id="${s.id}" class="px-2.5 py-1 rounded text-xs whitespace-nowrap border ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent font-medium' : 'bg-[var(--background)] border-[var(--border)] hover:bg-[var(--accent)]'}">${escapeHtml(s.name)}</button>`;
+        }).join('');
+        wrap.querySelectorAll('[data-sheet-id]').forEach(b => b.addEventListener('click', () => switchSheet(b.dataset.sheetId)));
+      }
+
+      function switchSheet(id) {
+        if (!project.sheets.some(s => s.id === id)) return;
+        project.activeSheetId = id; selected = null; wireDraft = null;
+        tempWire.setAttribute('visibility', 'hidden');
+        saveProject(); renderSheetTabs(); renderCanvas(); fitToScreen();
+      }
+
+      function fitToScreen() {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const sc = Math.min((rect.width - 24) / 1680, (rect.height - 24) / 1060);
+        view.scale = Math.max(0.32, Math.min(1.15, sc));
+        view.x = (rect.width - 1680 * view.scale) / 2;
+        view.y = (rect.height - 1060 * view.scale) / 2;
+        applyViewport();
+      }
+
+      // =========================================================================
+      // POINTER INTERACTIONS
+      // =========================================================================
+      svg.addEventListener('pointerdown', e => {
+        const drill = e.target.closest('.drill-btn');
+        if (drill) { e.stopPropagation(); switchSheet(drill.dataset.target); return; }
+
+        const portEl = e.target.closest('.port-hit');
+        if (portEl) {
+          e.stopPropagation();
+          const nId = portEl.dataset.nodeId, pId = portEl.dataset.portId, pKind = portEl.dataset.portKind;
+          const sheet = getSheet();
+          const node = sheet.nodes.find(n => n.id === nId);
+          if (!node) return;
+          const pos = getPortPos(node, pId);
+          if (!wireDraft) {
+            wireDraft = { fromNode: nId, fromPort: pId, x1: pos.x, y1: pos.y, kind: toolMode === 'wire' ? activeWireKind : (pKind || activeWireKind) };
+            tempWire.setAttribute('stroke', getWireColor(wireDraft.kind));
+            tempWire.setAttribute('visibility', 'visible');
+            tempWire.setAttribute('d', `M ${pos.x} ${pos.y} L ${pos.x} ${pos.y}`);
+            document.getElementById('status-text').textContent = 'Klik port tujuan untuk menyambung kabel (Esc batal)';
+          } else {
+            if (wireDraft.fromNode !== nId || wireDraft.fromPort !== pId) {
+              saveProject(true);
+              const nw = { id: uid('w'), fromNode: wireDraft.fromNode, fromPort: wireDraft.fromPort, toNode: nId, toPort: pId, kind: wireDraft.kind, tag: 'CBL-' + (sheet.wires.length + 1), spec: '', length: 1 };
+              sheet.wires.push(nw);
+              selected = { kind: 'wire', id: nw.id };
+              saveProject(); renderCanvas(); toast('Kabel tersambung');
+            }
+            wireDraft = null; tempWire.setAttribute('visibility', 'hidden');
+            document.getElementById('status-text').textContent = 'Klik perangkat untuk ubah model & port Input/Output di Inspector';
+          }
+          return;
+        }
+
+        if (wireDraft) { wireDraft = null; tempWire.setAttribute('visibility', 'hidden'); }
+
+        const wireEl = e.target.closest('[data-wire-id]');
+        if (wireEl) { e.stopPropagation(); selected = { kind: 'wire', id: wireEl.dataset.wireId }; document.getElementById('right-drawer').classList.remove('hidden'); renderCanvas(); return; }
+
+        const nodeEl = e.target.closest('.node-group');
+        if (nodeEl) {
+          e.stopPropagation();
+          const nId = nodeEl.dataset.nodeId;
+          selected = { kind: 'node', id: nId };
+          // Auto-open inspector when clicking a dynamic I/O device so user sees Model & Ports immediately
+          const clickedNode = getSheet().nodes.find(n => n.id === nId);
+          if (clickedNode && CATALOG_MAP[clickedNode.type]?.dynamicIO) {
+            document.getElementById('right-drawer').classList.remove('hidden');
+          }
+          renderCanvas();
+          if (toolMode === 'select') {
+            const pt = clientToWorld(e.clientX, e.clientY);
+            draggingNode = { node: clickedNode, offsetX: pt.x - clickedNode.x, offsetY: pt.y - clickedNode.y, moved: false };
+            svg.setPointerCapture(e.pointerId);
+          }
+          return;
+        }
+
+        selected = null; renderCanvas();
+        isPanning = true;
+        panStart = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+        svg.setPointerCapture(e.pointerId);
+      });
+
+      svg.addEventListener('pointermove', e => {
+        if (wireDraft) {
+          const pt = clientToWorld(e.clientX, e.clientY);
+          tempWire.setAttribute('d', buildWirePath({ x: wireDraft.x1, y: wireDraft.y1 }, pt));
+          return;
+        }
+        if (draggingNode) {
+          const pt = clientToWorld(e.clientX, e.clientY);
+          const nx = snap(pt.x - draggingNode.offsetX);
+          const ny = snap(pt.y - draggingNode.offsetY);
+          if (nx !== draggingNode.node.x || ny !== draggingNode.node.y) {
+            if (!draggingNode.moved) { saveProject(true); draggingNode.moved = true; }
+            getSheet().wires.forEach(w => {
+              if (w.fromNode === draggingNode.node.id || w.toNode === draggingNode.node.id) delete w.waypoints;
+            });
+            draggingNode.node.x = nx; draggingNode.node.y = ny;
+            renderCanvas();
+          }
+          return;
+        }
+        if (isPanning) {
+          view.x = panStart.vx + (e.clientX - panStart.x);
+          view.y = panStart.vy + (e.clientY - panStart.y);
+          applyViewport();
+        }
+      });
+
+      svg.addEventListener('pointerup', () => {
+        if (draggingNode && draggingNode.moved) saveProject();
+        draggingNode = null; isPanning = false;
+      });
+
+      svg.addEventListener('wheel', e => {
+        e.preventDefault();
+        const f = e.deltaY < 0 ? 1.12 : 0.89;
+        const ns = Math.max(0.25, Math.min(2.4, view.scale * f));
+        const r = svg.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        view.x = mx - (mx - view.x) * (ns / view.scale);
+        view.y = my - (my - view.y) * (ns / view.scale);
+        view.scale = ns; applyViewport();
+      }, { passive: false });
+
+      // =========================================================================
+      // MODALS: SCHEDULE / BOM / EXPORT / PIN LOCK
+      // =========================================================================
+      const modalOverlay = document.getElementById('modal-overlay');
+      const modalTitle = document.getElementById('modal-title');
+      const modalContent = document.getElementById('modal-content');
+      function openModal(t, html) { modalTitle.textContent = t; modalContent.innerHTML = html; modalOverlay.classList.remove('hidden'); modalOverlay.classList.add('flex'); }
+      function closeModal() { modalOverlay.classList.add('hidden'); modalOverlay.classList.remove('flex'); }
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+
+      function downloadFile(content, filename, mime) {
+        const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      document.getElementById('btn-schedule').addEventListener('click', () => {
+        const sheet = getSheet();
+        const rows = sheet.nodes.map(n => {
+          const amps = calcCircuitAmps(n);
+          const rateA = parseRatingAmps(n.rating);
+          const st = rateA > 0 && amps > rateA * 0.8 ? '<span class="text-red-500 font-semibold">OVER 80%</span>' : '<span class="text-emerald-600 font-semibold">OK</span>';
+          return `<tr class="border-b border-[var(--border)]">
+            <td class="py-1.5 px-2 font-mono font-semibold">${escapeHtml(n.ref)}</td>
+            <td class="py-1.5 px-2 font-medium">${escapeHtml(n.label)}</td>
+            <td class="py-1.5 px-2 font-mono">${escapeHtml(n.poles || '-')}</td>
+            <td class="py-1.5 px-2 font-mono">${escapeHtml(n.rating || '-')}</td>
+            <td class="py-1.5 px-2 font-mono">${escapeHtml(n.cable || '-')}</td>
+            <td class="py-1.5 px-2 font-mono text-right">${(Number(n.kw) || 0).toFixed(2)}</td>
+            <td class="py-1.5 px-2 font-mono text-right">${amps.toFixed(1)} A</td>
+            <td class="py-1.5 px-2 text-center">${st}</td>
+          </tr>`;
+        }).join('');
+        openModal(`Jadwal Panel & BOM — ${sheet.name}`, `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="text-[var(--muted-foreground)]">Acuan IEEE Std 141 (cosφ = 0.85, batas kontinyu 80%).</div>
+              <button id="btn-dl-csv" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Download CSV</button>
+            </div>
+            <div class="overflow-x-auto border border-[var(--border)] rounded">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[11px] uppercase text-[var(--muted-foreground)]">
+                  <tr><th class="py-2 px-2">Ref</th><th class="py-2 px-2">Perangkat / Sirkuit</th><th class="py-2 px-2">Pole</th><th class="py-2 px-2">Rating</th><th class="py-2 px-2">Kabel</th><th class="py-2 px-2 text-right">kW</th><th class="py-2 px-2 text-right">Arus</th><th class="py-2 px-2 text-center">IEEE 141</th></tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        `);
+        document.getElementById('btn-dl-csv').addEventListener('click', () => {
+          const lines = ['Ref,Perangkat,Pole,Rating,Kabel,kW,Arus_A'];
+          sheet.nodes.forEach(n => lines.push(`"${n.ref}","${n.label}","${n.poles || ''}","${n.rating || ''}","${n.cable || ''}",${Number(n.kw) || 0},${calcCircuitAmps(n).toFixed(1)}`));
+          downloadFile(lines.join('\n'), `${sheet.drawingNo || 'drawline'}-schedule.csv`, 'text/csv');
+        });
+      });
+
+      function buildStandaloneSvgString() {
+        const clone = svg.cloneNode(true);
+        clone.querySelector('#viewport').setAttribute('transform', 'translate(0,0) scale(1)');
+        clone.setAttribute('viewBox', '0 0 1680 1060');
+        clone.setAttribute('width', '1680'); clone.setAttribute('height', '1060');
+        const st = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+        st.textContent = `.cad-sheet-paper{fill:${darkPaper ? '#0b1220' : '#ffffff'};stroke:#475569;stroke-width:1.5;} .cad-grid-dot{fill:${darkPaper ? '#1e293b' : '#cbd5e1'};}`;
+        clone.insertBefore(st, clone.firstChild);
+        return new XMLSerializer().serializeToString(clone);
+      }
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const sheet = getSheet();
+        openModal('Export & Backup Lokal (100% Privat)', `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="exp-svg" class="p-3 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left space-y-1">
+              <div class="font-semibold">Export SVG (Vektor CAD)</div>
+              <div class="text-[var(--muted-foreground)]">Tajam tanpa pecah, lengkap dengan Legenda &amp; Kop Gambar ISO 7200.</div>
+            </button>
+            <button id="exp-png" class="p-3 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left space-y-1">
+              <div class="font-semibold">Export PNG (Resolusi Tinggi)</div>
+              <div class="text-[var(--muted-foreground)]">Siap cetak atau dokumentasi lapangan.</div>
+            </button>
+            <button id="exp-print" class="p-3 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left space-y-1">
+              <div class="font-semibold">Cetak / Simpan PDF (A3/A4)</div>
+              <div class="text-[var(--muted-foreground)]">Siap tempel di balik pintu panel listrik.</div>
+            </button>
+            <button id="exp-json" class="p-3 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] text-left space-y-1">
+              <div class="font-semibold">Backup Project (.drawline.json)</div>
+              <div class="text-[var(--muted-foreground)]">Simpan seluruh sheet &amp; port custom secara lokal.</div>
+            </button>
+          </div>
+          <div class="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between">
+            <div><div class="font-semibold">Restore File .drawline.json</div><div class="text-[var(--muted-foreground)]">Muat backup diagram lokal Anda.</div></div>
+            <label class="px-3 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] cursor-pointer font-medium">Pilih JSON<input id="imp-json" type="file" accept=".json" class="hidden"/></label>
+          </div>
+        `);
+        document.getElementById('exp-svg').addEventListener('click', () => { downloadFile(buildStandaloneSvgString(), `${sheet.drawingNo || 'drawline'}.svg`, 'image/svg+xml'); toast('SVG diunduh'); });
+        document.getElementById('exp-png').addEventListener('click', () => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas'); c.width = 2520; c.height = 1590;
+            const ctx = c.getContext('2d'); ctx.fillStyle = darkPaper ? '#0b1220' : '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            c.toBlob(b => { downloadFile(b, `${sheet.drawingNo || 'drawline'}.png`, 'image/png'); toast('PNG diunduh'); });
+          };
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildStandaloneSvgString());
+        });
+        document.getElementById('exp-print').addEventListener('click', () => { closeModal(); setTimeout(() => window.print(), 150); });
+        document.getElementById('exp-json').addEventListener('click', () => { downloadFile(JSON.stringify(project, null, 2), `drawline-${new Date().toISOString().slice(0, 10)}.drawline.json`, 'application/json'); toast('JSON diunduh'); });
+        document.getElementById('imp-json').addEventListener('change', e => {
+          const f = e.target.files[0]; if (!f) return;
+          const r = new FileReader();
+          r.onload = () => { try { const p = JSON.parse(r.result); if (!p.sheets) throw 0; saveProject(true); project = p; selected = null; saveProject(); renderAll(); closeModal(); toast('Project dimuat'); } catch { toast('JSON tidak valid'); } };
+          r.readAsText(f);
+        });
+      });
+
+      async function hashPin(pin) {
+        if (crypto && crypto.subtle) {
+          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('drawline:' + pin));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return btoa('drawline:' + pin);
+      }
+
+      document.getElementById('btn-lock').addEventListener('click', () => {
+        openModal('Keamanan & PIN Privat', `
+          <div class="space-y-3 max-w-md">
+            <p class="text-[var(--muted-foreground)]">Drawline dilindungi PIN. Semua diagram yang Anda edit tersimpan lokal di browser ini dan tidak dikirim ke server mana pun.</p>
+            <div class="flex gap-2">
+              <button id="btn-lock-now" class="px-3 py-2 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Kunci Layar Sekarang</button>
+            </div>
+            <div class="pt-3 border-t border-[var(--border)] space-y-2">
+              <div class="font-semibold">Ganti PIN di Browser Ini</div>
+              <input id="new-pin-input" type="password" placeholder="PIN baru (min. 4 karakter)" class="w-full px-3 py-2 rounded bg-[var(--background)] border border-[var(--border)]"/>
+              <button id="btn-save-pin" class="px-3 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] font-medium">Simpan PIN Baru</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('btn-lock-now').addEventListener('click', () => {
+          sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+          closeModal();
+          document.getElementById('lock-screen').classList.remove('hidden');
+          document.getElementById('lock-screen').classList.add('flex');
+          document.getElementById('unlock-pin-input').value = '';
+          document.getElementById('unlock-error').classList.add('hidden');
+          document.getElementById('unlock-pin-input').focus();
+        });
+        document.getElementById('btn-save-pin').addEventListener('click', async () => {
+          const val = document.getElementById('new-pin-input').value.trim();
+          if (val.length < 4) { toast('PIN min. 4 karakter'); return; }
+          localStorage.setItem(PIN_KEY, await hashPin(val));
+          closeModal();
+          toast('PIN baru tersimpan di browser ini');
+        });
+      });
+
+      document.getElementById('btn-unlock-submit').addEventListener('click', async () => {
+        const val = document.getElementById('unlock-pin-input').value.trim();
+        if (await hashPin(val) === getActivePinHash()) {
+          sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+          document.getElementById('lock-screen').classList.add('hidden');
+          document.getElementById('lock-screen').classList.remove('flex');
+        } else {
+          document.getElementById('unlock-error').classList.remove('hidden');
+        }
+      });
+      document.getElementById('unlock-pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-unlock-submit').click(); });
+
+      // =========================================================================
+      // CONTROLS & SHORTCUTS
+      // =========================================================================
+      function setToolMode(m) {
+        toolMode = m;
+        document.getElementById('tool-select').className = m === 'select' ? 'px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'px-2.5 py-1.5 hover:bg-[var(--accent)]';
+        document.getElementById('tool-wire').className = m === 'wire' ? 'px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'px-2.5 py-1.5 hover:bg-[var(--accent)]';
+      }
+      document.getElementById('tool-select').addEventListener('click', () => setToolMode('select'));
+      document.getElementById('tool-wire').addEventListener('click', () => setToolMode('wire'));
+      document.getElementById('wire-type-select').addEventListener('change', e => { activeWireKind = e.target.value; setToolMode('wire'); });
+      document.getElementById('standard-select').addEventListener('change', e => { project.standard = e.target.value; saveProject(); renderCanvas(); toast('Standar: ' + getStd().name); });
+      document.getElementById('btn-undo').addEventListener('click', () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(project)); project = JSON.parse(undoStack.pop()); selected = null; saveProject(); renderAll(); });
+      document.getElementById('btn-redo').addEventListener('click', () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(project)); project = JSON.parse(redoStack.pop()); selected = null; saveProject(); renderAll(); });
+      document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+      document.getElementById('zoom-in').addEventListener('click', () => { view.scale = Math.min(2.4, view.scale * 1.15); applyViewport(); });
+      document.getElementById('zoom-out').addEventListener('click', () => { view.scale = Math.max(0.25, view.scale / 1.15); applyViewport(); });
+      document.getElementById('btn-paper-mode').addEventListener('click', () => { darkPaper = !darkPaper; document.getElementById('canvas-wrap').classList.toggle('cad-sheet-dark', darkPaper); renderCanvas(); });
+      document.getElementById('btn-add-sheet').addEventListener('click', () => {
+        const name = prompt('Nama Sheet baru:', `SHEET-${project.sheets.length + 1}`);
+        if (!name) return;
+        saveProject(true);
+        const id = uid('sheet');
+        project.sheets.push({ id, name: name.trim(), drawingNo: `DWL-00${project.sheets.length + 1}`, rev: 'A', nodes: [], wires: [] });
+        switchSheet(id);
+      });
+
+      const leftDrawer = document.getElementById('left-drawer');
+      const rightDrawer = document.getElementById('right-drawer');
+      document.getElementById('btn-toggle-left').addEventListener('click', () => { leftDrawer.classList.toggle('hidden'); setTimeout(fitToScreen, 50); });
+      document.getElementById('btn-close-left').addEventListener('click', () => leftDrawer.classList.add('hidden'));
+      document.getElementById('btn-toggle-right').addEventListener('click', () => { rightDrawer.classList.toggle('hidden'); setTimeout(fitToScreen, 50); });
+      document.getElementById('btn-close-right').addEventListener('click', () => rightDrawer.classList.add('hidden'));
+      document.getElementById('lib-search').addEventListener('input', e => renderLibrary(e.target.value));
+
+      if (window.innerWidth < 1100) {
+        leftDrawer.classList.add('hidden');
+        rightDrawer.classList.add('hidden');
+      }
+
+      window.addEventListener('keydown', e => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'Escape') { wireDraft = null; tempWire.setAttribute('visibility', 'hidden'); selected = null; renderCanvas(); }
+        else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+        else if (e.key.toLowerCase() === 'v') setToolMode('select');
+        else if (e.key.toLowerCase() === 'w') setToolMode('wire');
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.getElementById('btn-undo').click(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); document.getElementById('btn-redo').click(); }
+      });
+
+      function renderAll() {
+        document.getElementById('standard-select').value = project.standard || 'PUIL';
+        renderZones(); renderLibrary(); renderLayerFilters(); renderSheetTabs(); renderCanvas(); fitToScreen();
+      }
+
+      if (!sessionStorage.getItem(SESSION_UNLOCK_KEY)) {
+        document.getElementById('lock-screen').classList.remove('hidden');
+        document.getElementById('lock-screen').classList.add('flex');
+      }
+      renderAll();
+      window.addEventListener('resize', fitToScreen);
+    })();
+  </script>
+</body>
+</html>
