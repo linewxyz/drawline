@@ -896,86 +896,54 @@
       }
 
       function renderLegend() {
+        legendLayer.innerHTML = '';
+      }
+
+      function getTitleBlockData(sheet) {
         const std = getStd();
-        const ink = darkPaper ? '#e2e8f0' : '#0f172a';
-        const bg = darkPaper ? '#111827' : '#f8fafc';
-        const border = darkPaper ? '#334155' : '#475569';
-        const items = [
-          { label: `Fasa ${std.phases.R}`, col: getWireColor('phase_r'), dash: '' },
-          { label: `Fasa ${std.phases.S}`, col: getWireColor('phase_s'), dash: '' },
-          { label: `Fasa ${std.phases.T}`, col: getWireColor('phase_t'), dash: '' },
-          { label: 'Netral (N)', col: getWireColor('neutral'), dash: '' },
-          { label: 'Ground (PE)', col: getWireColor('pe'), dash: '6,3' },
-          { label: 'Audio XLR/TRS', col: getWireColor('audio'), dash: '' },
-          { label: 'Video SDI/HDMI', col: getWireColor('video'), dash: '' },
-          { label: 'LAN / Dante / PoE', col: getWireColor('network'), dash: '' }
-        ];
-        legendLayer.innerHTML = `
-          <g transform="translate(48, 868)">
-            <rect x="0" y="0" width="660" height="148" fill="${bg}" stroke="${border}" stroke-width="1.4"/>
-            <line x1="0" y1="28" x2="660" y2="28" stroke="${border}" stroke-width="1"/>
-            <text x="12" y="19" font-size="12" font-weight="700" fill="${ink}">LEGENDA SIMBOL IEEE 315 / IEC 60617 &amp; KODE WARNA (${escapeHtml(std.name)})</text>
-            ${items.map((it, idx) => {
-              const col = Math.floor(idx / 4), row = idx % 4;
-              const x = 14 + col * 165, y = 48 + row * 24;
-              return `<line x1="${x}" y1="${y}" x2="${x + 30}" y2="${y}" stroke="${it.col}" stroke-width="3.2" ${it.dash ? `stroke-dasharray="${it.dash}"` : ''}/><text x="${x + 38}" y="${y + 4}" font-size="11.5" fill="${ink}">${it.label}</text>`;
-            }).join('')}
-            <line x1="350" y1="28" x2="350" y2="148" stroke="${border}" stroke-width="1"/>
-            <g transform="translate(364, 42)">
-              <line x1="12" y1="0" x2="12" y2="8" stroke="${ink}" stroke-width="1.8"/>
-              <line x1="8" y1="4" x2="16" y2="12" stroke="${ink}" stroke-width="1.5"/>
-              <line x1="16" y1="4" x2="8" y2="12" stroke="${ink}" stroke-width="1.5"/>
-              <path d="M 12 8 Q 22 18 12 28" fill="none" stroke="${ink}" stroke-width="2"/>
-              <line x1="12" y1="28" x2="12" y2="36" stroke="${ink}" stroke-width="1.8"/>
-              <text x="32" y="22" font-size="11.5" fill="${ink}">MCCB (IEEE 52)</text>
-            </g>
-            <g transform="translate(364, 92)">
-              <line x1="0" y1="18" x2="26" y2="18" stroke="${ink}" stroke-width="2"/>
-              <circle cx="13" cy="18" r="9" fill="none" stroke="${ink}" stroke-width="1.8"/>
-              <text x="32" y="22" font-size="11.5" fill="${ink}">CT Metering</text>
-            </g>
-            <g transform="translate(520, 42)">
-              <rect x="4" y="4" width="16" height="26" fill="none" stroke="#dc2626" stroke-width="1.6"/>
-              <path d="M 12 8 L 8 18 L 15 18 L 11 27" fill="none" stroke="#dc2626" stroke-width="1.6"/>
-              <text x="28" y="22" font-size="11.5" fill="${ink}">SPD Arrester</text>
-            </g>
-            <g transform="translate(520, 92)">
-              <line x1="12" y1="4" x2="12" y2="16" stroke="#16a34a" stroke-width="2"/>
-              <line x1="2" y1="16" x2="22" y2="16" stroke="#16a34a" stroke-width="2"/>
-              <line x1="5" y1="21" x2="19" y2="21" stroke="#16a34a" stroke-width="2"/>
-              <line x1="9" y1="26" x2="15" y2="26" stroke="#16a34a" stroke-width="2"/>
-              <text x="28" y="22" font-size="11.5" fill="${ink}">Earth / PE</text>
-            </g>
-          </g>
-        `;
+        const today = new Date().toISOString().slice(0, 10);
+        const tb = sheet.titleBlock || {};
+        return {
+          header: tb.header ?? `DRAWLINE · ${project.projectName}`,
+          titleLabel: tb.titleLabel ?? 'JUDUL GAMBAR (DRAWING TITLE)',
+          titleValue: tb.titleValue ?? sheet.name,
+          stdLabel: tb.stdLabel ?? 'STANDAR ACUAN',
+          stdValue: tb.stdValue ?? `IEEE 315 · IEC 60617 · ${std.name}`,
+          metaText: tb.metaText ?? `Akses: Privat Lokal · ${today}`,
+          docNoLabel: tb.docNoLabel ?? 'NO. GAMBAR',
+          docNoValue: tb.docNoValue ?? (sheet.drawingNo || 'DWL-001'),
+          revLabel: tb.revLabel ?? 'REVISI / SKALA',
+          revValue: tb.revValue ?? `REV ${sheet.rev || 'A'} · NTS`
+        };
       }
 
       function renderTitleBlock() {
         const sheet = getSheet();
-        const std = getStd();
+        const tb = getTitleBlockData(sheet);
         const ink = darkPaper ? '#e2e8f0' : '#0f172a';
         const muted = darkPaper ? '#94a3b8' : '#475569';
         const bg = darkPaper ? '#111827' : '#f8fafc';
-        const border = darkPaper ? '#334155' : '#475569';
-        const today = new Date().toISOString().slice(0, 10);
+        const isSel = selected && selected.kind === 'titleblock';
+        const border = isSel ? '#2563eb' : (darkPaper ? '#334155' : '#475569');
 
         titleBlockLayer.innerHTML = `
-          <g transform="translate(1152, 868)">
-            <rect x="0" y="0" width="480" height="148" fill="${bg}" stroke="${border}" stroke-width="1.5"/>
+          <g class="title-block-hit" style="cursor:pointer;" transform="translate(1152, 868)">
+            <title>Klik untuk edit semua tulisan di Kop Gambar ini</title>
+            <rect x="0" y="0" width="480" height="148" fill="${bg}" stroke="${border}" stroke-width="${isSel ? 2.5 : 1.5}"/>
             <line x1="0" y1="36" x2="480" y2="36" stroke="${border}" stroke-width="1"/>
             <line x1="0" y1="88" x2="480" y2="88" stroke="${border}" stroke-width="1"/>
             <line x1="250" y1="88" x2="250" y2="148" stroke="${border}" stroke-width="1"/>
             <line x1="370" y1="88" x2="370" y2="148" stroke="${border}" stroke-width="1"/>
-            <text x="12" y="24" font-size="14" font-weight="700" fill="${ink}">DRAWLINE · ${escapeHtml(project.projectName)}</text>
-            <text x="12" y="54" font-size="10.5" fill="${muted}">JUDUL GAMBAR (DRAWING TITLE)</text>
-            <text x="12" y="75" font-size="13.5" font-weight="700" fill="${ink}">${escapeHtml(sheet.name)}</text>
-            <text x="12" y="106" font-size="10" fill="${muted}">STANDAR ACUAN</text>
-            <text x="12" y="124" font-size="12" font-weight="700" fill="${ink}">IEEE 315 · IEC 60617 · ${escapeHtml(std.name)}</text>
-            <text x="12" y="140" font-size="10.5" fill="${muted}">Akses: Privat Lokal · ${today}</text>
-            <text x="262" y="106" font-size="10" fill="${muted}">NO. GAMBAR</text>
-            <text x="262" y="128" font-size="13.5" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">${escapeHtml(sheet.drawingNo || 'DWL-001')}</text>
-            <text x="382" y="106" font-size="10" fill="${muted}">REVISI / SKALA</text>
-            <text x="382" y="128" font-size="13" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">REV ${escapeHtml(sheet.rev || 'C')} · NTS</text>
+            <text x="12" y="24" font-size="14" font-weight="700" fill="${ink}">${escapeHtml(tb.header)}</text>
+            <text x="12" y="54" font-size="10.5" fill="${muted}">${escapeHtml(tb.titleLabel)}</text>
+            <text x="12" y="75" font-size="13.5" font-weight="700" fill="${ink}">${escapeHtml(tb.titleValue)}</text>
+            <text x="12" y="106" font-size="10" fill="${muted}">${escapeHtml(tb.stdLabel)}</text>
+            <text x="12" y="124" font-size="12" font-weight="700" fill="${ink}">${escapeHtml(tb.stdValue)}</text>
+            <text x="12" y="140" font-size="10.5" fill="${muted}">${escapeHtml(tb.metaText)}</text>
+            <text x="262" y="106" font-size="10" fill="${muted}">${escapeHtml(tb.docNoLabel)}</text>
+            <text x="262" y="128" font-size="13.5" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">${escapeHtml(tb.docNoValue)}</text>
+            <text x="382" y="106" font-size="10" fill="${muted}">${escapeHtml(tb.revLabel)}</text>
+            <text x="382" y="128" font-size="13" font-family="ui-monospace, monospace" font-weight="700" fill="${ink}">${escapeHtml(tb.revValue)}</text>
           </g>
         `;
       }
@@ -1475,6 +1443,7 @@
                 <div>• Klik <strong>Mixer, Switcher, Switch, atau Pemancar</strong> di sheet Studio/Kantor untuk memilih <strong>Model Perangkat</strong> atau <strong>tambah/edit/hapus port Input &amp; Output</strong> sesuai alat aslinya.</div>
                 <div>• Klik ikon <span class="px-1 rounded bg-blue-600 text-white">↗</span> pada Q2/Q3 untuk lompat ke Sub-Panel.</div>
               </div>
+              <button id="btn-edit-tb" class="w-full py-2 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Edit Semua Tulisan Kop Gambar (Kanan Bawah)</button>
               <button id="btn-reset-demo" class="w-full py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs text-[var(--muted-foreground)]">Reset ke Template Awal</button>
             </div>
           `;
@@ -1482,10 +1451,61 @@
           body.querySelector('#inp-sheet-name').addEventListener('input', e => { sheet.name = e.target.value; saveProject(); renderSheetTabs(); renderTitleBlock(); });
           body.querySelector('#inp-sheet-no').addEventListener('input', e => { sheet.drawingNo = e.target.value; saveProject(); renderTitleBlock(); });
           body.querySelector('#inp-sheet-rev').addEventListener('input', e => { sheet.rev = e.target.value; saveProject(); renderTitleBlock(); });
+          body.querySelector('#btn-edit-tb').addEventListener('click', () => { selected = { kind: 'titleblock' }; renderCanvas(); });
           body.querySelector('#btn-reset-demo').addEventListener('click', () => {
             if (confirm('Reset seluruh sheet ke template awal?')) {
               saveProject(true); project = createDefaultProject(); selected = null; saveProject(); renderAll();
             }
+          });
+          return;
+        }
+
+        if (selected.kind === 'titleblock') {
+          const tb = getTitleBlockData(sheet);
+          const fields = [
+            ['header', 'Baris Atas (Judul Utama Kop)'],
+            ['titleLabel', 'Kotak Tengah — Label Kecil'],
+            ['titleValue', 'Kotak Tengah — Isi Utama'],
+            ['stdLabel', 'Kotak Bawah Kiri — Label Kecil'],
+            ['stdValue', 'Kotak Bawah Kiri — Isi Utama'],
+            ['metaText', 'Kotak Bawah Kiri — Keterangan Bawah'],
+            ['docNoLabel', 'Kotak Bawah Tengah — Label Kecil'],
+            ['docNoValue', 'Kotak Bawah Tengah — Isi Utama'],
+            ['revLabel', 'Kotak Bawah Kanan — Label Kecil'],
+            ['revValue', 'Kotak Bawah Kanan — Isi Utama']
+          ];
+          body.innerHTML = `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                <span class="font-semibold">Edit Kop Gambar (Kanan Bawah)</span>
+                <button id="btn-tb-reset" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-[11px]">Default</button>
+              </div>
+              <div class="space-y-2">
+                ${fields.map(([key, lbl]) => `
+                  <label class="block space-y-1">
+                    <span class="text-[var(--muted-foreground)]">${lbl}</span>
+                    <input data-tbfield="${key}" type="text" value="${escapeHtml(tb[key])}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11.5px]"/>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          `;
+          body.querySelectorAll('[data-tbfield]').forEach(inp => {
+            inp.addEventListener('input', e => {
+              if (!sheet.titleBlock) sheet.titleBlock = {};
+              const k = inp.dataset.tbfield;
+              sheet.titleBlock[k] = e.target.value;
+              if (k === 'titleValue') { sheet.name = e.target.value; renderSheetTabs(); }
+              if (k === 'docNoValue') sheet.drawingNo = e.target.value;
+              saveProject();
+              renderTitleBlock();
+            });
+          });
+          body.querySelector('#btn-tb-reset').addEventListener('click', () => {
+            delete sheet.titleBlock;
+            saveProject();
+            renderCanvas();
+            toast('Kop gambar dikembalikan ke default');
           });
           return;
         }
@@ -1786,6 +1806,15 @@ CTRL LAN</textarea>
       svg.addEventListener('pointerdown', e => {
         const drill = e.target.closest('.drill-btn');
         if (drill) { e.stopPropagation(); switchSheet(drill.dataset.target); return; }
+
+        const tbEl = e.target.closest('.title-block-hit');
+        if (tbEl) {
+          e.stopPropagation();
+          selected = { kind: 'titleblock' };
+          document.getElementById('right-drawer').classList.remove('hidden');
+          renderCanvas();
+          return;
+        }
 
         const portEl = e.target.closest('.port-hit');
         if (portEl) {
