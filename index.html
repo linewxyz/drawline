@@ -114,6 +114,7 @@
       </select>
 
       <div class="hidden sm:flex items-center gap-1 border-l border-[var(--border)] pl-1.5 shrink-0">
+        <button id="btn-mirror" title="Mirror Posisi Input/Output Kiri-Kanan (M)" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs font-medium">⇄ Mirror</button>
         <button id="btn-undo" title="Undo (Ctrl+Z)" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">↶</button>
         <button id="btn-redo" title="Redo (Ctrl+Y)" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">↷</button>
         <button id="btn-fit" title="Fit ke Layar" class="px-2 py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs">Fit</button>
@@ -523,26 +524,26 @@
         ],
         pdu_outlet: [
           {
-            id: 'pdu_6way', name: 'PDU / Stop Kontak 6-Lubang (AC 220V)', rating: '16A · 3500W Max', kw: 0,
+            id: 'pdu_6way', name: 'PDU / Stop Kontak 6-Lubang', rating: '16A · 220V', kw: 0,
             ports: [
-              { id: 'ac_in', side: 'left', label: 'AC 220V IN (UPS/MCB)', kind: 'phase_r' },
-              { id: 'pe_in', side: 'left', label: 'GROUND (PE)', kind: 'pe' },
-              { id: 'out1', side: 'right', label: 'OUTLET 1 (AC 220V)', kind: 'phase_r' },
-              { id: 'out2', side: 'right', label: 'OUTLET 2 (AC 220V)', kind: 'phase_r' },
-              { id: 'out3', side: 'right', label: 'OUTLET 3 (AC 220V)', kind: 'phase_r' },
-              { id: 'out4', side: 'right', label: 'OUTLET 4 (AC 220V)', kind: 'phase_r' },
-              { id: 'out5', side: 'right', label: 'OUTLET 5 (AC 220V)', kind: 'phase_r' },
-              { id: 'out6', side: 'right', label: 'OUTLET 6 (AC 220V)', kind: 'phase_r' }
+              { id: 'ac_in', side: 'left', label: 'IN 220V', kind: 'phase_r' },
+              { id: 'pe_in', side: 'left', label: 'PE', kind: 'pe' },
+              { id: 'out1', side: 'right', label: 'OUT 1', kind: 'phase_r' },
+              { id: 'out2', side: 'right', label: 'OUT 2', kind: 'phase_r' },
+              { id: 'out3', side: 'right', label: 'OUT 3', kind: 'phase_r' },
+              { id: 'out4', side: 'right', label: 'OUT 4', kind: 'phase_r' },
+              { id: 'out5', side: 'right', label: 'OUT 5', kind: 'phase_r' },
+              { id: 'out6', side: 'right', label: 'OUT 6', kind: 'phase_r' }
             ]
           },
           {
-            id: 'outlet_4way', name: 'Stop Kontak Meja 4-Lubang', rating: '16A · 220V', kw: 0,
+            id: 'outlet_4way', name: 'Stop Kontak 4-Lubang', rating: '16A · 220V', kw: 0,
             ports: [
-              { id: 'ac_in', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
-              { id: 'out1', side: 'right', label: 'OUTLET 1 (AC 220V)', kind: 'phase_r' },
-              { id: 'out2', side: 'right', label: 'OUTLET 2 (AC 220V)', kind: 'phase_r' },
-              { id: 'out3', side: 'right', label: 'OUTLET 3 (AC 220V)', kind: 'phase_r' },
-              { id: 'out4', side: 'right', label: 'OUTLET 4 (AC 220V)', kind: 'phase_r' }
+              { id: 'ac_in', side: 'left', label: 'IN 220V', kind: 'phase_r' },
+              { id: 'out1', side: 'right', label: 'OUT 1', kind: 'phase_r' },
+              { id: 'out2', side: 'right', label: 'OUT 2', kind: 'phase_r' },
+              { id: 'out3', side: 'right', label: 'OUT 3', kind: 'phase_r' },
+              { id: 'out4', side: 'right', label: 'OUT 4', kind: 'phase_r' }
             ]
           }
         ],
@@ -943,23 +944,40 @@
         const spec = CATALOG_MAP[node.type];
         if (!spec) return { w: 160, h: 100, ports: [] };
         if (!spec.dynamicIO) {
-          return { w: spec.w, h: spec.h, ports: spec.ports };
+          const ports = node.mirrored
+            ? spec.ports.map(pt => ({ ...pt, x: spec.w - pt.x }))
+            : spec.ports;
+          return { w: spec.w, h: spec.h, ports };
         }
         const rawPorts = Array.isArray(node.ports) ? node.ports : clonePresetPorts(node.type, node.modelId);
         const leftPorts = rawPorts.filter(p => p.side === 'left');
         const rightPorts = rawPorts.filter(p => p.side === 'right');
-        const rows = Math.max(2, leftPorts.length, rightPorts.length);
-        const headerH = 54;
-        const rowH = 26;
-        const maxLeft = leftPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
-        const maxRight = rightPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
-        const neededW = Math.ceil((maxLeft * 7.2 + maxRight * 7.2 + 124) / 10) * 10;
-        const w = Math.max(spec.w || 280, neededW);
-        const h = headerH + rows * rowH + 14;
+        const isPdu = node.type === 'pdu_outlet';
+        const singleSide = leftPorts.length === 0 || rightPorts.length === 0;
+        const rows = Math.max(isPdu ? 2 : 1, leftPorts.length, rightPorts.length);
+        const headerH = isPdu ? 36 : 54;
+        const rowH = isPdu ? 20 : 25;
+        let w;
+        if (isPdu) {
+          const maxL = leftPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 4);
+          const maxR = rightPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 4);
+          w = Math.max(170, Math.min(240, Math.ceil((maxL * 6.5 + maxR * 6.5 + 88) / 10) * 10));
+        } else if (singleSide) {
+          const maxOne = rawPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 8);
+          const lblW = Math.min(240, ((node.label || '').length * 7.5) + 28);
+          w = Math.max(190, lblW, Math.ceil((maxOne * 7.2 + 76) / 10) * 10);
+        } else {
+          const maxLeft = leftPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
+          const maxRight = rightPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
+          const neededW = Math.ceil((maxLeft * 7.0 + maxRight * 7.0 + 120) / 10) * 10;
+          w = Math.max(spec.w || 260, neededW);
+        }
+        const h = headerH + rows * rowH + (isPdu ? 10 : 16);
         const positioned = [];
-        leftPorts.forEach((p, i) => positioned.push({ ...p, x: 0, y: headerH + 16 + i * rowH }));
-        rightPorts.forEach((p, i) => positioned.push({ ...p, x: w, y: headerH + 16 + i * rowH }));
-        return { w, h, ports: positioned };
+        const startY = headerH + (isPdu ? 13 : 18);
+        leftPorts.forEach((p, i) => positioned.push({ ...p, x: 0, y: startY + i * rowH }));
+        rightPorts.forEach((p, i) => positioned.push({ ...p, x: w, y: startY + i * rowH }));
+        return { w, h, ports: positioned, isPdu, singleSide };
       }
 
       // =========================================================================
@@ -1269,46 +1287,54 @@
         const selSw = isSel ? 2.6 : 1.5;
         const std = getStd();
 
-        // DYNAMIC I/O CONNECTCAD / IEEE SCHEMATIC BLOCK (MIXER, SWITCHER, TX, SWITCH, SERVER, CUSTOM)
+        // DYNAMIC I/O CONNECTCAD / IEEE SCHEMATIC BLOCK (MIXER, SWITCHER, TX, SWITCH, SERVER, PDU, MIC, CUSTOM)
         if (spec.dynamicIO) {
           const accent = spec.accent || '#0d9488';
           const leftPorts = geom.ports.filter(p => p.side === 'left');
           const rightPorts = geom.ports.filter(p => p.side === 'right');
           const headerBg = darkPaper ? '#1e293b' : '#f1f5f9';
           const divider = darkPaper ? '#334155' : '#cbd5e1';
+          const isPdu = geom.isPdu;
+          const singleSide = geom.singleSide;
+          const headerH = isPdu ? 34 : 48;
+          const leftHdr = node.mirrored ? 'OUTPUT / LINK' : 'INPUT / POWER';
+          const rightHdr = node.mirrored ? 'INPUT / POWER' : 'OUTPUT / LINK';
 
           return `
             <rect x="0" y="0" width="${w}" height="${h}" rx="5" fill="${fillBg}" stroke="${isSel ? '#2563eb' : accent}" stroke-width="${isSel ? 2.8 : 1.8}"/>
-            <!-- Top Technical Header -->
-            <rect x="0" y="0" width="${w}" height="48" rx="5" fill="${headerBg}"/>
-            <rect x="0" y="0" width="6" height="48" rx="2" fill="${accent}"/>
-            <line x1="0" y1="48" x2="${w}" y2="48" stroke="${divider}" stroke-width="1.2"/>
-            <text x="14" y="18" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="${accent}">${escapeHtml(node.ref)} · ${escapeHtml(node.rating || '')}</text>
-            <text x="14" y="38" font-size="13" font-weight="700" fill="${ink}">${escapeHtml(node.label)}</text>
-            <!-- Center IN / OUT Column Divider -->
-            <line x1="${w / 2}" y1="48" x2="${w / 2}" y2="${h}" stroke="${divider}" stroke-width="1" stroke-dasharray="3,3"/>
-            <text x="12" y="61" font-size="9.5" font-weight="700" fill="${sub}">INPUT / POWER</text>
-            <text x="${w - 12}" y="61" text-anchor="end" font-size="9.5" font-weight="700" fill="${sub}">OUTPUT / LINK</text>
-            <!-- Labeled Physical Input Ports (Left) -->
+            <rect x="0" y="0" width="${w}" height="${headerH}" rx="5" fill="${headerBg}"/>
+            <rect x="0" y="0" width="6" height="${headerH}" rx="2" fill="${accent}"/>
+            <line x1="0" y1="${headerH}" x2="${w}" y2="${headerH}" stroke="${divider}" stroke-width="1.2"/>
+            ${isPdu ? `
+              <text x="12" y="14" font-size="10" font-family="ui-monospace, monospace" font-weight="700" fill="${accent}">${escapeHtml(node.ref)} · ${escapeHtml(node.rating || '')}</text>
+              <text x="12" y="28" font-size="11.5" font-weight="700" fill="${ink}">${escapeHtml(node.label)}</text>
+            ` : `
+              <text x="14" y="18" font-size="11" font-family="ui-monospace, monospace" font-weight="700" fill="${accent}">${escapeHtml(node.ref)} · ${escapeHtml(node.rating || '')}</text>
+              <text x="14" y="38" font-size="12.5" font-weight="700" fill="${ink}">${escapeHtml(node.label)}</text>
+              ${!singleSide ? `<line x1="${w / 2}" y1="${headerH}" x2="${w / 2}" y2="${h}" stroke="${divider}" stroke-width="1" stroke-dasharray="3,3"/>` : ''}
+              ${leftPorts.length > 0 ? `<text x="12" y="61" font-size="9.5" font-weight="700" fill="${sub}">${leftHdr}</text>` : ''}
+              ${rightPorts.length > 0 ? `<text x="${w - 12}" y="61" text-anchor="end" font-size="9.5" font-weight="700" fill="${sub}">${rightHdr}</text>` : ''}
+            `}
             ${leftPorts.map(pt => {
               const col = getWireColor(pt.kind);
               const badge = WIRE_SHORT[pt.kind] || 'IO';
+              const bw = isPdu ? 22 : 26;
               return `
-                <line x1="0" y1="${pt.y}" x2="10" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
-                <rect x="11" y="${pt.y - 7}" width="26" height="14" rx="2" fill="${col}"/>
-                <text x="24" y="${pt.y + 3.5}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
-                <text x="42" y="${pt.y + 4}" font-size="10.5" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
+                <line x1="0" y1="${pt.y}" x2="9" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
+                <rect x="10" y="${pt.y - 6.5}" width="${bw}" height="13" rx="2" fill="${col}"/>
+                <text x="${10 + bw / 2}" y="${pt.y + 3}" text-anchor="middle" font-size="8" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
+                <text x="${14 + bw}" y="${pt.y + 3.5}" font-size="${isPdu ? 10 : 10.5}" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
               `;
             }).join('')}
-            <!-- Labeled Physical Output Ports (Right) -->
             ${rightPorts.map(pt => {
               const col = getWireColor(pt.kind);
               const badge = WIRE_SHORT[pt.kind] || 'IO';
+              const bw = isPdu ? 22 : 26;
               return `
-                <line x1="${w - 10}" y1="${pt.y}" x2="${w}" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
-                <rect x="${w - 37}" y="${pt.y - 7}" width="26" height="14" rx="2" fill="${col}"/>
-                <text x="${w - 24}" y="${pt.y + 3.5}" text-anchor="middle" font-size="8.5" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
-                <text x="${w - 42}" y="${pt.y + 4}" text-anchor="end" font-size="10.5" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
+                <line x1="${w - 9}" y1="${pt.y}" x2="${w}" y2="${pt.y}" stroke="${col}" stroke-width="2.2"/>
+                <rect x="${w - 10 - bw}" y="${pt.y - 6.5}" width="${bw}" height="13" rx="2" fill="${col}"/>
+                <text x="${w - 10 - bw / 2}" y="${pt.y + 3}" text-anchor="middle" font-size="8" font-family="ui-monospace, monospace" font-weight="700" fill="#ffffff">${badge}</text>
+                <text x="${w - 14 - bw}" y="${pt.y + 3.5}" text-anchor="end" font-size="${isPdu ? 10 : 10.5}" font-family="ui-monospace, monospace" font-weight="600" fill="${ink}">${escapeHtml(pt.label)}</text>
               `;
             }).join('')}
           `;
@@ -1935,9 +1961,12 @@
 
           body.innerHTML = `
             <div class="space-y-2.5">
-              <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+              <div class="flex items-center justify-between gap-1.5 pb-2 border-b border-[var(--border)]">
                 <span class="font-semibold truncate">${escapeHtml(spec?.name || node.type)}</span>
-                <button id="btn-del-sel" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] shrink-0">Hapus</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button id="btn-mirror-sel" title="Tukar posisi port Kiri ↔ Kanan (M)" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-[11px] font-medium">⇄ Mirror</button>
+                  <button id="btn-del-sel" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px]">Hapus</button>
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Ref (IEEE)</span>
@@ -1984,6 +2013,7 @@
             node[f] = (f === 'voltage' || f === 'kw') ? parseFloat(e.target.value) || 0 : e.target.value;
             saveProject(); renderCanvas();
           }));
+          body.querySelector('#btn-mirror-sel').addEventListener('click', mirrorSelectedNode);
           body.querySelector('#btn-del-sel').addEventListener('click', deleteSelected);
           const j = body.querySelector('#btn-jump-sheet');
           if (j) j.addEventListener('click', () => switchSheet(node.targetSheetId));
@@ -2601,8 +2631,29 @@ CTRL LAN</textarea>
         document.getElementById('tool-select').className = m === 'select' ? 'px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'px-2.5 py-1.5 hover:bg-[var(--accent)]';
         document.getElementById('tool-wire').className = m === 'wire' ? 'px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'px-2.5 py-1.5 hover:bg-[var(--accent)]';
       }
+      function mirrorSelectedNode() {
+        if (!selected || selected.kind !== 'node') {
+          toast('Pilih perangkat dulu untuk di-mirror');
+          return;
+        }
+        const sheet = getSheet();
+        const node = sheet.nodes.find(n => n.id === selected.id);
+        if (!node) return;
+        const spec = CATALOG_MAP[node.type];
+        saveProject(true);
+        node.mirrored = !node.mirrored;
+        if (spec && spec.dynamicIO) {
+          if (!Array.isArray(node.ports)) node.ports = clonePresetPorts(node.type, node.modelId);
+          node.ports.forEach(pt => { pt.side = pt.side === 'left' ? 'right' : 'left'; });
+        }
+        saveProject();
+        renderCanvas();
+        toast(`Posisi I/O ${node.ref} di-mirror (Kiri ↔ Kanan)`);
+      }
+
       document.getElementById('tool-select').addEventListener('click', () => setToolMode('select'));
       document.getElementById('tool-wire').addEventListener('click', () => setToolMode('wire'));
+      document.getElementById('btn-mirror').addEventListener('click', mirrorSelectedNode);
       document.getElementById('wire-type-select').addEventListener('change', e => { activeWireKind = e.target.value; setToolMode('wire'); });
       document.getElementById('standard-select').addEventListener('change', e => { project.standard = e.target.value; saveProject(); renderCanvas(); toast('Standar: ' + getStd().name); });
       document.getElementById('btn-undo').addEventListener('click', () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(project)); project = JSON.parse(undoStack.pop()); selected = null; saveProject(); renderAll(); });
@@ -2637,6 +2688,7 @@ CTRL LAN</textarea>
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
         if (e.key === 'Escape') { wireDraft = null; tempWire.setAttribute('visibility', 'hidden'); selected = null; renderCanvas(); }
         else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+        else if (e.key.toLowerCase() === 'm') mirrorSelectedNode();
         else if (e.key.toLowerCase() === 'v') setToolMode('select');
         else if (e.key.toLowerCase() === 'w') setToolMode('wire');
         else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.getElementById('btn-undo').click(); }
