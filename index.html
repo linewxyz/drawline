@@ -841,12 +841,12 @@
         },
         {
           type: 'ups_unit', category: 'Proteksi & Panel (IEEE 315)', name: 'UPS Double-Conversion', dynamicIO: false,
-          w: 170, h: 105, defaultRef: 'UPS', defaultRating: '10kVA Online', defaultPoles: '1P+N', defaultVoltage: 220, defaultKw: 4.5,
+          w: 220, h: 105, defaultRef: 'UPS', defaultRating: '10kVA Online', defaultPoles: '1P+N', defaultVoltage: 220, defaultKw: 4.5,
           ports: [
             { id: 'ac_in', x: 0, y: 52, label: 'AC IN', kind: 'phase_r' },
-            { id: 'ac_out1', x: 170, y: 32, label: 'OUT1', kind: 'phase_r' },
-            { id: 'ac_out2', x: 170, y: 72, label: 'OUT2', kind: 'phase_r' },
-            { id: 'pe', x: 85, y: 105, label: 'PE', kind: 'pe' }
+            { id: 'ac_out1', x: 220, y: 32, label: 'OUT1', kind: 'phase_r' },
+            { id: 'ac_out2', x: 220, y: 72, label: 'OUT2', kind: 'phase_r' },
+            { id: 'pe', x: 110, y: 105, label: 'PE', kind: 'pe' }
           ]
         },
         {
@@ -951,7 +951,10 @@
         const rows = Math.max(2, leftPorts.length, rightPorts.length);
         const headerH = 54;
         const rowH = 26;
-        const w = spec.w || 270;
+        const maxLeft = leftPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
+        const maxRight = rightPorts.reduce((m, p) => Math.max(m, (p.label || '').length), 6);
+        const neededW = Math.ceil((maxLeft * 7.2 + maxRight * 7.2 + 124) / 10) * 10;
+        const w = Math.max(spec.w || 280, neededW);
         const h = headerH + rows * rowH + 14;
         const positioned = [];
         leftPorts.forEach((p, i) => positioned.push({ ...p, x: 0, y: headerH + 16 + i * rowH }));
@@ -1108,6 +1111,7 @@
       let isPanning = false;
       let panStart = { x: 0, y: 0, vx: 0, vy: 0 };
       let draggingNode = null;
+      let draggingWp = null;
       let wireDraft = null;
       let undoStack = [];
       let redoStack = [];
@@ -1524,23 +1528,34 @@
         return p ? { x: node.x + p.x, y: node.y + p.y } : { x: node.x, y: node.y };
       }
 
-      function buildWirePath(p1, p2, waypoints) {
+      function getWirePoints(p1, p2, waypoints) {
         if (Array.isArray(waypoints) && waypoints.length > 0) {
-          const pts = [p1, ...waypoints.map(w => ({ x: w[0], y: w[1] })), p2];
-          return pts.map((pt, i) => (i === 0 ? `M ${pt.x} ${pt.y}` : `L ${pt.x} ${pt.y}`)).join(' ');
+          return [p1, ...waypoints.map(w => ({ x: w[0], y: w[1] })), p2];
         }
         if (Math.abs(p1.x - p2.x) < 4 || Math.abs(p1.y - p2.y) < 4) {
-          return `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
+          return [p1, p2];
         }
-        const midX = p1.x + (p2.x - p1.x) / 2;
-        return `M ${p1.x} ${p1.y} L ${midX} ${p1.y} L ${midX} ${p2.y} L ${p2.x} ${p2.y}`;
+        const midX = snap(p1.x + (p2.x - p1.x) / 2);
+        return [p1, { x: midX, y: p1.y }, { x: midX, y: p2.y }, p2];
+      }
+
+      function buildWirePath(p1, p2, waypoints) {
+        const pts = getWirePoints(p1, p2, waypoints);
+        return pts.map((pt, i) => (i === 0 ? `M ${pt.x} ${pt.y}` : `L ${pt.x} ${pt.y}`)).join(' ');
       }
 
       function getWireLabelPos(p1, p2, waypoints) {
-        if (Array.isArray(waypoints) && waypoints.length >= 2) {
-          return { x: (waypoints[0][0] + waypoints[1][0]) / 2, y: (waypoints[0][1] + waypoints[1][1]) / 2 };
+        const pts = getWirePoints(p1, p2, waypoints);
+        let bestLen = -1, bestMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          if (len > bestLen) {
+            bestLen = len;
+            bestMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          }
         }
-        return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        return bestMid;
       }
 
       function renderCanvas() {
@@ -1549,13 +1564,15 @@
         renderEnclosure();
 
         let wiresHtml = '';
+        let handlesHtml = '';
         for (const w of sheet.wires) {
           const layer = WIRE_LAYERS[w.kind] || 'power';
           if (!visibleLayers[layer]) continue;
           const n1 = nodeMap[w.fromNode], n2 = nodeMap[w.toNode];
           if (!n1 || !n2) continue;
           const p1 = getPortPos(n1, w.fromPort), p2 = getPortPos(n2, w.toPort);
-          const d = buildWirePath(p1, p2, w.waypoints);
+          const pts = getWirePoints(p1, p2, w.waypoints);
+          const d = pts.map((pt, i) => (i === 0 ? `M ${pt.x} ${pt.y}` : `L ${pt.x} ${pt.y}`)).join(' ');
           const col = getWireColor(w.kind);
           const isSel = selected && selected.kind === 'wire' && selected.id === w.id;
           const sw = w.kind === '3phase' ? 3.8 : 2.6;
@@ -1565,18 +1582,43 @@
 
           wiresHtml += `
             <g data-wire-id="${w.id}">
-              <path d="${d}" fill="none" stroke="transparent" stroke-width="14" class="wire-hit"/>
+              <path d="${d}" fill="none" stroke="transparent" stroke-width="16" class="wire-hit"/>
               <path d="${d}" fill="none" stroke="${isSel ? '#2563eb' : col}" stroke-width="${isSel ? sw + 1.5 : sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" class="wire-visible" pointer-events="none"/>
               <circle cx="${p1.x}" cy="${p1.y}" r="4.2" fill="${col}" pointer-events="none"/>
               <circle cx="${p2.x}" cy="${p2.y}" r="4.2" fill="${col}" pointer-events="none"/>
               ${w.tag ? `
-                <rect x="${lp.x - tagW / 2}" y="${lp.y - 9}" width="${tagW}" height="18" rx="3" fill="${darkPaper ? '#0b1220' : '#ffffff'}" stroke="${col}" stroke-width="1.2" pointer-events="none"/>
-                <text x="${lp.x}" y="${lp.y + 4}" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" fill="${col}" pointer-events="none">${escapeHtml(w.tag)}</text>
+                <rect x="${lp.x - tagW / 2}" y="${lp.y - 9}" width="${tagW}" height="18" rx="3" fill="${darkPaper ? '#0b1220' : '#ffffff'}" stroke="${isSel ? '#2563eb' : col}" stroke-width="1.2" class="wire-hit"/>
+                <text x="${lp.x}" y="${lp.y + 4}" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" font-weight="700" fill="${isSel ? '#2563eb' : col}" pointer-events="none">${escapeHtml(w.tag)}</text>
               ` : ''}
             </g>
           `;
+
+          // Interactive draggable bend handles & midpoint '+' add handles for selected wire
+          if (isSel) {
+            for (let i = 0; i < pts.length - 1; i++) {
+              const a = pts[i], b = pts[i + 1];
+              if (Math.hypot(b.x - a.x, b.y - a.y) >= 28) {
+                const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+                handlesHtml += `
+                  <g class="wp-add-handle" data-wire-id="${w.id}" data-seg-idx="${i}" style="cursor:move;">
+                    <title>Seret untuk menarik / membengkokkan jalur kabel</title>
+                    <circle cx="${mx}" cy="${my}" r="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="2,1"/>
+                    <text x="${mx}" y="${my + 3.5}" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb" pointer-events="none">+</text>
+                  </g>
+                `;
+              }
+            }
+            for (let i = 1; i < pts.length - 1; i++) {
+              const pt = pts[i];
+              handlesHtml += `
+                <circle class="wp-handle" data-wire-id="${w.id}" data-wp-idx="${i - 1}" cx="${pt.x}" cy="${pt.y}" r="6.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" style="cursor:move;">
+                  <title>Seret untuk geser titik tekuk · Klik 2× untuk hapus titik ini</title>
+                </circle>
+              `;
+            }
+          }
         }
-        wiresLayer.innerHTML = wiresHtml;
+        wiresLayer.innerHTML = wiresHtml + handlesHtml;
 
         const sortedNodes = [...sheet.nodes].sort((a, b) => (a.type === 'busbar_3p' ? -1 : b.type === 'busbar_3p' ? 1 : 0));
         let nodesHtml = '';
@@ -2000,6 +2042,13 @@
               <label class="block space-y-1"><span class="text-[var(--muted-foreground)]">Panjang (m)</span>
                 <input data-wfield="length" type="number" step="0.5" value="${Number(w.length) || 0}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono"/>
               </label>
+              <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] space-y-1">
+                <div class="font-semibold text-[var(--foreground)]">Atur Jalur Kabel:</div>
+                <div>• <strong>Seret titik biru</strong> untuk geser tekukan kabel.</div>
+                <div>• <strong>Seret tanda (+)</strong> di tengah garis untuk menambah tekukan baru.</div>
+                <div>• <strong>Klik 2× titik biru</strong> untuk menghapus tekukan.</div>
+              </div>
+              <button id="btn-reset-wire" class="w-full py-1.5 rounded border border-[var(--border)] hover:bg-[var(--accent)] text-xs font-medium">Reset Jalur Otomatis</button>
             </div>
           `;
           body.querySelectorAll('[data-wfield]').forEach(inp => inp.addEventListener('input', e => {
@@ -2007,6 +2056,12 @@
             w[f] = f === 'length' ? parseFloat(e.target.value) || 0 : e.target.value;
             saveProject(); renderCanvas();
           }));
+          body.querySelector('#btn-reset-wire').addEventListener('click', () => {
+            saveProject(true);
+            delete w.waypoints;
+            saveProject(); renderCanvas();
+            toast('Jalur kabel direset otomatis');
+          });
           body.querySelector('#btn-del-sel').addEventListener('click', deleteSelected);
         }
       }
@@ -2153,6 +2208,50 @@ CTRL LAN</textarea>
 
         if (wireDraft) { wireDraft = null; tempWire.setAttribute('visibility', 'hidden'); }
 
+        // Drag existing wire waypoint
+        const wpEl = e.target.closest('.wp-handle');
+        if (wpEl) {
+          e.stopPropagation();
+          const sheet = getSheet();
+          const w = sheet.wires.find(x => x.id === wpEl.dataset.wireId);
+          if (!w) return;
+          const nodeMap = Object.fromEntries(sheet.nodes.map(n => [n.id, n]));
+          const p1 = getPortPos(nodeMap[w.fromNode], w.fromPort);
+          const p2 = getPortPos(nodeMap[w.toNode], w.toPort);
+          if (!Array.isArray(w.waypoints) || w.waypoints.length === 0) {
+            const pts = getWirePoints(p1, p2, null);
+            w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
+          }
+          const idx = Number(wpEl.dataset.wpIdx);
+          draggingWp = { wire: w, idx, moved: false };
+          svg.setPointerCapture(e.pointerId);
+          return;
+        }
+
+        // Grab '+' midpoint handle -> insert new waypoint and start dragging immediately
+        const wpAddEl = e.target.closest('.wp-add-handle');
+        if (wpAddEl) {
+          e.stopPropagation();
+          const sheet = getSheet();
+          const w = sheet.wires.find(x => x.id === wpAddEl.dataset.wireId);
+          if (!w) return;
+          const nodeMap = Object.fromEntries(sheet.nodes.map(n => [n.id, n]));
+          const p1 = getPortPos(nodeMap[w.fromNode], w.fromPort);
+          const p2 = getPortPos(nodeMap[w.toNode], w.toPort);
+          saveProject(true);
+          if (!Array.isArray(w.waypoints) || w.waypoints.length === 0) {
+            const pts = getWirePoints(p1, p2, null);
+            w.waypoints = pts.slice(1, -1).map(pt => [pt.x, pt.y]);
+          }
+          const segIdx = Number(wpAddEl.dataset.segIdx);
+          const pt = clientToWorld(e.clientX, e.clientY);
+          w.waypoints.splice(segIdx, 0, [snap(pt.x), snap(pt.y)]);
+          draggingWp = { wire: w, idx: segIdx, moved: true };
+          svg.setPointerCapture(e.pointerId);
+          renderCanvas();
+          return;
+        }
+
         const wireEl = e.target.closest('[data-wire-id]');
         if (wireEl) { e.stopPropagation(); selected = { kind: 'wire', id: wireEl.dataset.wireId }; document.getElementById('right-drawer').classList.remove('hidden'); renderCanvas(); return; }
 
@@ -2181,10 +2280,35 @@ CTRL LAN</textarea>
         svg.setPointerCapture(e.pointerId);
       });
 
+      svg.addEventListener('dblclick', e => {
+        const wpEl = e.target.closest('.wp-handle');
+        if (!wpEl) return;
+        e.stopPropagation();
+        const w = getSheet().wires.find(x => x.id === wpEl.dataset.wireId);
+        if (!w || !Array.isArray(w.waypoints)) return;
+        saveProject(true);
+        w.waypoints.splice(Number(wpEl.dataset.wpIdx), 1);
+        if (w.waypoints.length === 0) delete w.waypoints;
+        saveProject();
+        renderCanvas();
+        toast('Titik tekuk dihapus');
+      });
+
       svg.addEventListener('pointermove', e => {
         if (wireDraft) {
           const pt = clientToWorld(e.clientX, e.clientY);
           tempWire.setAttribute('d', buildWirePath({ x: wireDraft.x1, y: wireDraft.y1 }, pt));
+          return;
+        }
+        if (draggingWp) {
+          const pt = clientToWorld(e.clientX, e.clientY);
+          const nx = snap(pt.x), ny = snap(pt.y);
+          const cur = draggingWp.wire.waypoints[draggingWp.idx];
+          if (cur && (cur[0] !== nx || cur[1] !== ny)) {
+            if (!draggingWp.moved) { saveProject(true); draggingWp.moved = true; }
+            draggingWp.wire.waypoints[draggingWp.idx] = [nx, ny];
+            renderCanvas();
+          }
           return;
         }
         if (draggingNode) {
@@ -2210,7 +2334,8 @@ CTRL LAN</textarea>
 
       svg.addEventListener('pointerup', () => {
         if (draggingNode && draggingNode.moved) saveProject();
-        draggingNode = null; isPanning = false;
+        if (draggingWp && draggingWp.moved) saveProject();
+        draggingNode = null; draggingWp = null; isPanning = false;
       });
 
       svg.addEventListener('wheel', e => {
