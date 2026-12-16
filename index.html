@@ -308,46 +308,130 @@
       const DEVICE_PRESETS = {
         audio_mixer: [
           {
-            id: 'yamaha_mg12xu', name: 'Analog 12-Ch (Yamaha MG12XU)', rating: '12-Ch Analog · 30W', kw: 0.03,
+            id: 'telos_axia_iqx', name: 'Telos Alliance Axia iQx (AoIP)', rating: 'AoIP Livewire+ / AES67 · 100W', kw: 0.1,
             ports: [
-              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
-              { id: 'mic1_4', side: 'left', label: 'MIC 1-4 (XLR)', kind: 'audio' },
-              { id: 'mic5_6', side: 'left', label: 'MIC 5-6 (XLR)', kind: 'audio' },
-              { id: 'st_in', side: 'left', label: 'LINE 7-12 (TRS)', kind: 'audio' },
-              { id: 'main_lr', side: 'right', label: 'MAIN L/R (XLR)', kind: 'audio' },
-              { id: 'mon_out', side: 'right', label: 'MON OUT (TRS)', kind: 'audio' },
-              { id: 'aux_out', side: 'right', label: 'AUX 1-2 (TRS)', kind: 'audio' },
-              { id: 'usb', side: 'right', label: 'USB AUDIO', kind: 'control' }
+              { id: 'pwr_a', side: 'left', label: 'AC POWER IN (PSU-A)', kind: 'phase_r' },
+              { id: 'pwr_b', side: 'left', label: 'AC REDUNDANT (PSU-B)', kind: 'phase_s' },
+              { id: 'lw_aoip', side: 'left', label: 'LIVEWIRE+ / AES67 (RJ45)', kind: 'network' },
+              { id: 'canbus', side: 'left', label: 'CANBUS EXPANSION', kind: 'control' },
+              { id: 'mic_cr', side: 'left', label: 'MIC / TALKBACK', kind: 'audio' },
+              { id: 'lw_out', side: 'right', label: 'TO xNode NET (AoIP)', kind: 'network' },
+              { id: 'ctrl_lan', side: 'right', label: 'WEB / STUDIO LAN', kind: 'network' },
+              { id: 'cr_mon', side: 'right', label: 'CR MONITOR / PHONES', kind: 'audio' },
+              { id: 'gpio', side: 'right', label: 'GPIO ON-AIR / TALLY', kind: 'control' }
             ]
           },
           {
-            id: 'behringer_x32', name: 'Digital 32-Ch (Behringer X32)', rating: '32-Ch Digital · 120W', kw: 0.12,
+            id: 'solidyne_ux18', name: 'Solidyne UX-18 (Broadcast Console)', rating: 'Digital Broadcast · 60W', kw: 0.06,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V PSU', kind: 'phase_r' },
+              { id: 'mic1_4', side: 'left', label: 'MIC 1-4 (XLR)', kind: 'audio' },
+              { id: 'line1_6', side: 'left', label: 'LINE IN 1-6 (BAL)', kind: 'audio' },
+              { id: 'usb_play', side: 'left', label: 'USB 1-2 (PLAYOUT PC)', kind: 'control' },
+              { id: 'telco', side: 'left', label: 'HYBRID TELCO / BT', kind: 'audio' },
+              { id: 'pgm_out', side: 'right', label: 'PGM L/R (XLR BAL)', kind: 'audio' },
+              { id: 'rec_aux', side: 'right', label: 'REC / AUX OUT L/R', kind: 'audio' },
+              { id: 'aes_out', side: 'right', label: 'AES/EBU DIGITAL OUT', kind: 'audio' },
+              { id: 'mon_cr', side: 'right', label: 'CR / STUDIO MONITOR', kind: 'audio' },
+              { id: 'lan_io', side: 'right', label: 'LAN / AoIP / REMOTE', kind: 'network' },
+              { id: 'gpio', side: 'right', label: 'GPIO ON-AIR LAMP', kind: 'control' }
+            ]
+          },
+          {
+            id: 'yamaha_tf1', name: 'Yamaha TF-1 (Digital 16+1 Fader)', rating: '16-Mic / 16-Out · 100W', kw: 0.1,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'in1_8', side: 'left', label: 'XLR/TRS IN 1-8', kind: 'audio' },
+              { id: 'in9_16', side: 'left', label: 'XLR/TRS IN 9-16', kind: 'audio' },
+              { id: 'st_in', side: 'left', label: 'ST IN 1-2 (RCA)', kind: 'audio' },
+              { id: 'usb_host', side: 'left', label: 'USB TO HOST (34×34)', kind: 'control' },
+              { id: 'omni1_8', side: 'right', label: 'OMNI OUT 1-8 (XLR)', kind: 'audio' },
+              { id: 'omni9_16', side: 'right', label: 'OMNI OUT 9-16 (XLR)', kind: 'audio' },
+              { id: 'dante_ny64', side: 'right', label: 'NY64-D DANTE PRI/SEC', kind: 'network' },
+              { id: 'net_ctrl', side: 'right', label: 'NETWORK CTRL (RJ45)', kind: 'network' }
+            ]
+          },
+          {
+            id: 'yamaha_mgp24x', name: 'Yamaha MGP24X (24-Ch Hybrid)', rating: '24-Ch Analog/DSP · 86W', kw: 0.09,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'ch1_8', side: 'left', label: 'MIC/LINE 1-8 (XLR/TRS)', kind: 'audio' },
+              { id: 'ch9_16', side: 'left', label: 'MIC/LINE 9-16 (XLR/TRS)', kind: 'audio' },
+              { id: 'ch17_24', side: 'left', label: 'STEREO 17-24 (TRS/RCA)', kind: 'audio' },
+              { id: 'tr_usb', side: 'left', label: '2TR IN / USB', kind: 'audio' },
+              { id: 'st_out', side: 'right', label: 'STEREO OUT L/R (XLR)', kind: 'audio' },
+              { id: 'mono_out', side: 'right', label: 'MONO OUT (XLR)', kind: 'audio' },
+              { id: 'grp1_4', side: 'right', label: 'GROUP 1-4 OUT (TRS)', kind: 'audio' },
+              { id: 'aux1_6', side: 'right', label: 'AUX 1-6 SEND (TRS)', kind: 'audio' },
+              { id: 'mtx1_2', side: 'right', label: 'MATRIX 1-2 / MON OUT', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'yamaha_mg166cx', name: 'Yamaha MG166CX (16-Ch Analog)', rating: '16-Ch Analog · 35W', kw: 0.04,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC ADAPTOR PA-30', kind: 'phase_r' },
+              { id: 'ch1_8', side: 'left', label: 'MIC/LINE 1-8 (XLR/TRS)', kind: 'audio' },
+              { id: 'ch9_12', side: 'left', label: 'MIC/ST 9/10-11/12', kind: 'audio' },
+              { id: 'ch13_16', side: 'left', label: 'STEREO 13/14-15/16', kind: 'audio' },
+              { id: 'in_2tr', side: 'left', label: '2TR IN (RCA)', kind: 'audio' },
+              { id: 'st_out', side: 'right', label: 'ST OUT L/R (XLR/TRS)', kind: 'audio' },
+              { id: 'grp1_4', side: 'right', label: 'GROUP 1-4 OUT (TRS)', kind: 'audio' },
+              { id: 'aux1_3', side: 'right', label: 'AUX 1-3 SEND (TRS)', kind: 'audio' },
+              { id: 'mon_rec', side: 'right', label: 'MON / REC OUT', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'behringer_x32', name: 'Behringer X32 (Digital 32-Ch)', rating: '32-Ch Digital · 120W', kw: 0.12,
             ports: [
               { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
               { id: 'in1_16', side: 'left', label: 'XLR IN 1-16', kind: 'audio' },
               { id: 'in17_32', side: 'left', label: 'XLR IN 17-32', kind: 'audio' },
-              { id: 'aux_in', side: 'left', label: 'AUX IN 1-6 (TRS)', kind: 'audio' },
               { id: 'aes50a', side: 'left', label: 'AES50-A (STAGEBOX)', kind: 'network' },
               { id: 'out1_8', side: 'right', label: 'XLR OUT 1-8', kind: 'audio' },
               { id: 'out9_16', side: 'right', label: 'MAIN/MTX 9-16', kind: 'audio' },
               { id: 'aes_ebu', side: 'right', label: 'AES/EBU OUT', kind: 'audio' },
-              { id: 'dante', side: 'right', label: 'DANTE PRI (RJ45)', kind: 'network' },
-              { id: 'ctrl_lan', side: 'right', label: 'REMOTE LAN', kind: 'network' }
+              { id: 'dante', side: 'right', label: 'DANTE PRI (RJ45)', kind: 'network' }
+            ]
+          }
+        ],
+        axia_xnode: [
+          {
+            id: 'xnode_net', name: 'Telos Axia xNode — Interface Jaringan', rating: 'Livewire+ / AES67 Network · 15W', kw: 0.02,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V / PoE IN', kind: 'phase_r' },
+              { id: 'net1', side: 'left', label: 'NET 1 (LIVEWIRE+ PRI)', kind: 'network' },
+              { id: 'net2', side: 'left', label: 'NET 2 (REDUNDANT)', kind: 'network' },
+              { id: 'to_iqx', side: 'right', label: 'LINK KE AXIA iQx', kind: 'network' },
+              { id: 'to_io1', side: 'right', label: 'LINK KE xNode I/O #1', kind: 'network' },
+              { id: 'to_io2', side: 'right', label: 'LINK KE xNode I/O #2', kind: 'network' },
+              { id: 'mgmt', side: 'right', label: 'STUDIO / MGMT LAN', kind: 'network' }
             ]
           },
           {
-            id: 'broadcast_radio', name: 'Broadcast On-Air Console (AoIP)', rating: '16-Fader Broadcast · 180W', kw: 0.18,
+            id: 'xnode_io', name: 'Telos Axia xNode — Interface Audio I/O', rating: '4×In / 4×Out Analog/AES/GPIO · 15W', kw: 0.02,
             ports: [
-              { id: 'pwr1', side: 'left', label: 'PSU-A (UPS)', kind: 'phase_r' },
-              { id: 'pwr2', side: 'left', label: 'PSU-B (BACKUP)', kind: 'phase_s' },
-              { id: 'mic_host', side: 'left', label: 'MIC 1-4 (XLR)', kind: 'audio' },
-              { id: 'playout', side: 'left', label: 'PLAYOUT PC (AES)', kind: 'audio' },
-              { id: 'telco', side: 'left', label: 'HYBRID TELCO', kind: 'audio' },
-              { id: 'pgm_out', side: 'right', label: 'PGM L/R (AES/XLR)', kind: 'audio' },
-              { id: 'aud_out', side: 'right', label: 'AUDITION / REC', kind: 'audio' },
-              { id: 'crm_out', side: 'right', label: 'CONTROL ROOM MON', kind: 'audio' },
-              { id: 'aoip', side: 'right', label: 'DANTE / AES67', kind: 'network' },
-              { id: 'gpio', side: 'right', label: 'GPIO ON-AIR LAMP', kind: 'control' }
+              { id: 'pwr', side: 'left', label: 'AC 220V / PoE IN', kind: 'phase_r' },
+              { id: 'aoip', side: 'left', label: 'LIVEWIRE+ AoIP (RJ45)', kind: 'network' },
+              { id: 'in1_4', side: 'left', label: 'ANALOG/MIC IN 1-4', kind: 'audio' },
+              { id: 'aes_in', side: 'left', label: 'AES/EBU IN 1-2', kind: 'audio' },
+              { id: 'gpio_in', side: 'left', label: 'GPIO IN (DB15)', kind: 'control' },
+              { id: 'out1_4', side: 'right', label: 'ANALOG OUT 1-4', kind: 'audio' },
+              { id: 'aes_out', side: 'right', label: 'AES/EBU OUT 1-2', kind: 'audio' },
+              { id: 'gpio_out', side: 'right', label: 'GPIO OUT (TALLY)', kind: 'control' }
+            ]
+          }
+        ],
+        audio_recorder: [
+          {
+            id: 'zoom_h6', name: 'Zoom H6 Black Handy Recorder', rating: '6-Track Recorder · 5V USB / AA', kw: 0.01,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'USB 5V / 4×AA', kind: 'control' },
+              { id: 'xy_mic', side: 'left', label: 'CAPSULE X/Y MIC', kind: 'audio' },
+              { id: 'in1_2', side: 'left', label: 'XLR/TRS IN 1-2', kind: 'audio' },
+              { id: 'in3_4', side: 'left', label: 'XLR/TRS IN 3-4', kind: 'audio' },
+              { id: 'line_out', side: 'right', label: 'LINE OUT 3.5mm', kind: 'audio' },
+              { id: 'phones', side: 'right', label: 'PHONES OUT 3.5mm', kind: 'audio' },
+              { id: 'usb_out', side: 'right', label: 'USB AUDIO / PC', kind: 'control' }
             ]
           }
         ],
@@ -594,8 +678,16 @@
         },
         // --- DYNAMIC I/O STUDIO, BROADCAST & OFFICE EQUIPMENT ---
         {
-          type: 'audio_mixer', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Audio Mixer (Pilih Model)', dynamicIO: true,
-          accent: '#0d9488', w: 280, defaultRef: 'MIX', defaultRating: '32-Ch Digital', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.12
+          type: 'audio_mixer', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Audio Mixer (Axia/Solidyne/Yamaha)', dynamicIO: true,
+          accent: '#0d9488', w: 310, defaultRef: 'MIX', defaultRating: 'AoIP / Digital / Analog', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.1
+        },
+        {
+          type: 'axia_xnode', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Telos Axia xNode (Net / I/O)', dynamicIO: true,
+          accent: '#0284c7', w: 300, defaultRef: 'XNODE', defaultRating: 'Livewire+ / AES67', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.02
+        },
+        {
+          type: 'audio_recorder', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Zoom H6 Handy Recorder', dynamicIO: true,
+          accent: '#0f766e', w: 280, defaultRef: 'REC', defaultRating: '6-Track Recorder', defaultPoles: '1P', defaultVoltage: 5, defaultKw: 0.01
         },
         {
           type: 'video_switcher', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Video Switcher (HDMI/SDI)', dynamicIO: true,
