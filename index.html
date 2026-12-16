@@ -503,6 +503,14 @@
         ],
         lighting_dmx: [
           {
+            id: 'nicefoto_godox', name: 'NiceFoto / Godox LED Studio Light', rating: 'LED Studio · 150W AC 220V', kw: 0.15,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_s' },
+              { id: 'dmx_in', side: 'left', label: 'DMX / REMOTE CTRL', kind: 'dmx' },
+              { id: 'dmx_thru', side: 'right', label: 'DMX THRU', kind: 'dmx' }
+            ]
+          },
+          {
             id: 'dmx_dimmer_12', name: 'Dimmer Pack 12-Ch + DMX', rating: '3.5kW · DMX512 5-Pin', kw: 3.5,
             ports: [
               { id: 'pwr', side: 'left', label: 'AC 220V / 3P IN', kind: 'phase_s' },
@@ -510,6 +518,181 @@
               { id: 'ch1_6', side: 'right', label: 'LOAD CH 1-6', kind: 'phase_s' },
               { id: 'ch7_12', side: 'right', label: 'LOAD CH 7-12', kind: 'phase_s' },
               { id: 'dmx_thru', side: 'right', label: 'DMX THRU (XLR5)', kind: 'dmx' }
+            ]
+          }
+        ],
+        pdu_outlet: [
+          {
+            id: 'pdu_6way', name: 'PDU / Stop Kontak 6-Lubang (AC 220V)', rating: '16A · 3500W Max', kw: 0,
+            ports: [
+              { id: 'ac_in', side: 'left', label: 'AC 220V IN (UPS/MCB)', kind: 'phase_r' },
+              { id: 'pe_in', side: 'left', label: 'GROUND (PE)', kind: 'pe' },
+              { id: 'out1', side: 'right', label: 'OUTLET 1 (AC 220V)', kind: 'phase_r' },
+              { id: 'out2', side: 'right', label: 'OUTLET 2 (AC 220V)', kind: 'phase_r' },
+              { id: 'out3', side: 'right', label: 'OUTLET 3 (AC 220V)', kind: 'phase_r' },
+              { id: 'out4', side: 'right', label: 'OUTLET 4 (AC 220V)', kind: 'phase_r' },
+              { id: 'out5', side: 'right', label: 'OUTLET 5 (AC 220V)', kind: 'phase_r' },
+              { id: 'out6', side: 'right', label: 'OUTLET 6 (AC 220V)', kind: 'phase_r' }
+            ]
+          },
+          {
+            id: 'outlet_4way', name: 'Stop Kontak Meja 4-Lubang', rating: '16A · 220V', kw: 0,
+            ports: [
+              { id: 'ac_in', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'out1', side: 'right', label: 'OUTLET 1 (AC 220V)', kind: 'phase_r' },
+              { id: 'out2', side: 'right', label: 'OUTLET 2 (AC 220V)', kind: 'phase_r' },
+              { id: 'out3', side: 'right', label: 'OUTLET 3 (AC 220V)', kind: 'phase_r' },
+              { id: 'out4', side: 'right', label: 'OUTLET 4 (AC 220V)', kind: 'phase_r' }
+            ]
+          }
+        ],
+        studio_mic: [
+          {
+            id: 'beyer_m99', name: 'Beyerdynamic M99 (Broadcast Dynamic)', rating: 'Dynamic Hypercardioid · Pasif', kw: 0,
+            ports: [
+              { id: 'xlr_out', side: 'right', label: 'XLR BALANCED OUT', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'senn_md421', name: 'Sennheiser MD421 MKII U4', rating: 'Dynamic Cardioid · Pasif', kw: 0,
+            ports: [
+              { id: 'xlr_out', side: 'right', label: 'XLR BALANCED OUT', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'shure_svx288', name: 'Shure SVX288 / PG28 (Dual Wireless)', rating: 'Dual Receiver · 12V DC 10W', kw: 0.01,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'DC 12V / AC ADAPTOR', kind: 'phase_r' },
+              { id: 'ch1_xlr', side: 'right', label: 'CH1 XLR OUT', kind: 'audio' },
+              { id: 'ch2_xlr', side: 'right', label: 'CH2 XLR OUT', kind: 'audio' },
+              { id: 'ch_trs', side: 'right', label: 'CH1/2 TRS 6.3mm OUT', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'shure_svx288a', name: 'Shure SVX288A / PG858 (Dual Vocal)', rating: 'Dual Receiver · 12V DC 10W', kw: 0.01,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'DC 12V / AC ADAPTOR', kind: 'phase_r' },
+              { id: 'ch1_xlr', side: 'right', label: 'CH1 XLR OUT', kind: 'audio' },
+              { id: 'ch2_xlr', side: 'right', label: 'CH2 XLR OUT', kind: 'audio' },
+              { id: 'ch_trs', side: 'right', label: 'CH1/2 TRS 6.3mm OUT', kind: 'audio' }
+            ]
+          }
+        ],
+        studio_headset: [
+          {
+            id: 'at_bphs1', name: 'Audio-Technica BPHS1 (Broadcast Headset)', rating: 'Headphone + Dynamic Mic', kw: 0,
+            ports: [
+              { id: 'hp_in', side: 'left', label: 'HEADPHONE IN (6.3mm TRS)', kind: 'audio' },
+              { id: 'mic_out', side: 'right', label: 'MIC XLR OUT (3-PIN)', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'akg_k240', name: 'AKG K240 MKII (Studio Monitor)', rating: 'Semi-Open 55Ω · Pasif', kw: 0,
+            ports: [
+              { id: 'hp_in', side: 'left', label: 'STEREO TRS 3.5/6.3mm IN', kind: 'audio' }
+            ]
+          },
+          {
+            id: 'akg_k52', name: 'AKG K52 (Closed-Back Monitor)', rating: 'Closed-Back 32Ω · Pasif', kw: 0,
+            ports: [
+              { id: 'hp_in', side: 'left', label: 'STEREO TRS 3.5/6.3mm IN', kind: 'audio' }
+            ]
+          }
+        ],
+        telco_hybrid: [
+          {
+            id: 'telos_hybrid', name: 'Telos Alliance Telephone Hybrid', rating: 'Broadcast Telco / VoIP · 25W', kw: 0.03,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'telco_line', side: 'left', label: 'TELCO LINE / VoIP LAN', kind: 'network' },
+              { id: 'send_in', side: 'left', label: 'MIX-MINUS SEND (XLR)', kind: 'audio' },
+              { id: 'caller_out', side: 'right', label: 'CALLER AUDIO OUT (XLR)', kind: 'audio' },
+              { id: 'aoip', side: 'right', label: 'LIVEWIRE+ / LAN', kind: 'network' },
+              { id: 'gpio', side: 'right', label: 'GPIO RING / CTRL', kind: 'control' }
+            ]
+          }
+        ],
+        audio_interface: [
+          {
+            id: 'steinberg_ur22', name: 'Steinberg UR22 (USB Audio Interface)', rating: '2-In / 2-Out · USB 5V', kw: 0.01,
+            ports: [
+              { id: 'usb_pc', side: 'left', label: 'USB 2.0 (PC & 5V PWR)', kind: 'control' },
+              { id: 'in1', side: 'left', label: 'MIC/LINE IN 1 (XLR/TRS)', kind: 'audio' },
+              { id: 'in2', side: 'left', label: 'MIC/LINE IN 2 (XLR/TRS)', kind: 'audio' },
+              { id: 'line_out', side: 'right', label: 'LINE OUT L/R (TRS)', kind: 'audio' },
+              { id: 'phones', side: 'right', label: 'PHONES OUT 6.3mm', kind: 'audio' }
+            ]
+          }
+        ],
+        studio_camera: [
+          {
+            id: 'ptz_20x', name: 'PTZ Camera 20× Optical Zoom', rating: 'Full HD · 12V DC / PoE+ 15W', kw: 0.02,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'DC 12V / PoE+ IN', kind: 'phase_r' },
+              { id: 'lan_ctrl', side: 'left', label: 'LAN / VISCA CTRL', kind: 'network' },
+              { id: 'hdmi_out', side: 'right', label: 'HDMI OUT', kind: 'video' },
+              { id: 'sdi_out', side: 'right', label: '3G-SDI OUT', kind: 'video' },
+              { id: 'usb_out', side: 'right', label: 'USB VIDEO OUT', kind: 'control' }
+            ]
+          },
+          {
+            id: 'pana_v385', name: 'Panasonic HC-V385GC-K (Handycam)', rating: 'Full HD · 5V DC / AC 10W', kw: 0.01,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC ADAPTOR / DC 5V', kind: 'phase_r' },
+              { id: 'hdmi_out', side: 'right', label: 'MINI HDMI OUT', kind: 'video' },
+              { id: 'av_out', side: 'right', label: 'AV / AUDIO OUT', kind: 'audio' },
+              { id: 'usb', side: 'right', label: 'USB OUT', kind: 'control' }
+            ]
+          }
+        ],
+        tv_monitor: [
+          {
+            id: 'samsung_32', name: 'Samsung 32" TV Monitor (UA-32T4500/N4001)', rating: '32" LED · AC 220V 60W', kw: 0.06,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN', kind: 'phase_r' },
+              { id: 'hdmi1', side: 'left', label: 'HDMI IN 1', kind: 'video' },
+              { id: 'hdmi2', side: 'left', label: 'HDMI IN 2', kind: 'video' },
+              { id: 'lan', side: 'left', label: 'LAN / WI-FI', kind: 'network' },
+              { id: 'aud_out', side: 'right', label: 'AUDIO / OPTICAL OUT', kind: 'audio' }
+            ]
+          }
+        ],
+        studio_pc: [
+          {
+            id: 'pc_aircast', name: 'PC Aircast / Playout Studio', rating: 'PC Rakitan · AC 220V 350W', kw: 0.35,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN (UPS)', kind: 'phase_r' },
+              { id: 'lan', side: 'left', label: 'LAN RJ45 (STUDIO)', kind: 'network' },
+              { id: 'usb_aud', side: 'left', label: 'USB AUDIO / INTERFACE', kind: 'control' },
+              { id: 'aud_out', side: 'right', label: 'PLAYOUT AUDIO OUT', kind: 'audio' },
+              { id: 'hdmi1', side: 'right', label: 'HDMI MONITOR', kind: 'video' }
+            ]
+          },
+          {
+            id: 'pc_streaming', name: 'PC Streaming (Core i9)', rating: 'Core i9 · AC 220V 650W', kw: 0.65,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN (UPS)', kind: 'phase_r' },
+              { id: 'lan', side: 'left', label: 'LAN GIGABIT (INTERNET)', kind: 'network' },
+              { id: 'usb_cap', side: 'left', label: 'USB-C / CAPTURE (ATEM)', kind: 'video' },
+              { id: 'usb_aud', side: 'left', label: 'USB SOUNDCARD (UR22)', kind: 'audio' },
+              { id: 'hdmi_mon', side: 'right', label: 'HDMI MONITOR / TV', kind: 'video' }
+            ]
+          },
+          {
+            id: 'pc_gatekeeper', name: 'PC Gatekeeper / DIAS (Asus S500TE)', rating: 'Core i5-13500 · 300W', kw: 0.3,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'AC 220V IN (UPS)', kind: 'phase_r' },
+              { id: 'lan', side: 'left', label: 'LAN RJ45 (TELCO/DIAS)', kind: 'network' },
+              { id: 'aud_io', side: 'right', label: 'AUDIO / USB HEADSET', kind: 'audio' },
+              { id: 'hdmi', side: 'right', label: 'HDMI MONITOR', kind: 'video' }
+            ]
+          },
+          {
+            id: 'tablet_mobile', name: 'Tablet / HP Studio (Xiaomi Pad 6S / Vivo Y50)', rating: 'USB-C 5V · 20W', kw: 0.02,
+            ports: [
+              { id: 'pwr', side: 'left', label: 'USB-C CHARGER', kind: 'phase_r' },
+              { id: 'wifi', side: 'left', label: 'WI-FI / BLUETOOTH', kind: 'network' },
+              { id: 'aud_out', side: 'right', label: 'AUDIO 3.5mm / USB-C', kind: 'audio' }
             ]
           }
         ],
@@ -676,6 +859,10 @@
             { id: 'out3', x: 128, y: 98, label: 'L3', kind: 'phase_t' }
           ]
         },
+        {
+          type: 'pdu_outlet', category: 'Proteksi & Panel (IEEE 315)', name: 'PDU / Stop Kontak AC 220V', dynamicIO: true,
+          accent: '#dc2626', w: 280, defaultRef: 'PDU', defaultRating: '16A · 6 Outlet AC', defaultPoles: '1P+N+PE', defaultVoltage: 220, defaultKw: 0
+        },
         // --- DYNAMIC I/O STUDIO, BROADCAST & OFFICE EQUIPMENT ---
         {
           type: 'audio_mixer', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Audio Mixer (Axia/Solidyne/Yamaha)', dynamicIO: true,
@@ -686,32 +873,60 @@
           accent: '#0284c7', w: 300, defaultRef: 'XNODE', defaultRating: 'Livewire+ / AES67', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.02
         },
         {
+          type: 'studio_mic', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Microphone (Beyer M99 / MD421 / Shure)', dynamicIO: true,
+          accent: '#0f766e', w: 290, defaultRef: 'MIC', defaultRating: 'Broadcast Mic', defaultPoles: 'XLR', defaultVoltage: 0, defaultKw: 0
+        },
+        {
+          type: 'studio_headset', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Headset / Headphone (BPHS1 / AKG)', dynamicIO: true,
+          accent: '#14b8a6', w: 290, defaultRef: 'HP', defaultRating: 'Broadcast Headset', defaultPoles: 'TRS/XLR', defaultVoltage: 0, defaultKw: 0
+        },
+        {
+          type: 'telco_hybrid', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Telos Alliance Telephone Hybrid', dynamicIO: true,
+          accent: '#0369a1', w: 300, defaultRef: 'HYB', defaultRating: 'Telco / VoIP Hybrid', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.03
+        },
+        {
+          type: 'audio_interface', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Soundcard / Interface (Steinberg UR22)', dynamicIO: true,
+          accent: '#0d9488', w: 290, defaultRef: 'SND', defaultRating: 'USB Audio 2-In/2-Out', defaultPoles: 'USB', defaultVoltage: 5, defaultKw: 0.01
+        },
+        {
           type: 'audio_recorder', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Zoom H6 Handy Recorder', dynamicIO: true,
           accent: '#0f766e', w: 280, defaultRef: 'REC', defaultRating: '6-Track Recorder', defaultPoles: '1P', defaultVoltage: 5, defaultKw: 0.01
         },
         {
-          type: 'video_switcher', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Video Switcher (HDMI/SDI)', dynamicIO: true,
-          accent: '#7e22ce', w: 280, defaultRef: 'VSW', defaultRating: '8×3G-SDI', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.15
+          type: 'studio_camera', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Kamera (PTZ 20× / Panasonic HC-V385)', dynamicIO: true,
+          accent: '#7e22ce', w: 290, defaultRef: 'CAM', defaultRating: 'PTZ / Handycam HDMI-SDI', defaultPoles: '1P', defaultVoltage: 12, defaultKw: 0.02
+        },
+        {
+          type: 'video_switcher', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Video Switcher (ATEM Mini Pro / SDI)', dynamicIO: true,
+          accent: '#7e22ce', w: 290, defaultRef: 'VSW', defaultRating: 'ATEM HDMI / SDI', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.15
+        },
+        {
+          type: 'tv_monitor', category: 'Studio & Broadcast (Dynamic I/O)', name: 'TV Monitor (Samsung 32")', dynamicIO: true,
+          accent: '#6d28d9', w: 290, defaultRef: 'TV', defaultRating: 'Samsung 32" LED · 60W', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.06
+        },
+        {
+          type: 'lighting_dmx', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Lighting Studio (NiceFoto/Godox/DMX)', dynamicIO: true,
+          accent: '#d97706', w: 280, defaultRef: 'LTG', defaultRating: 'LED Studio / DMX512', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.15
         },
         {
           type: 'transmitter', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Pemancar / TX Rack', dynamicIO: true,
-          accent: '#ea580c', w: 270, defaultRef: 'TX', defaultRating: '5kW RF · 3P 380V', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 12
+          accent: '#ea580c', w: 280, defaultRef: 'TX', defaultRating: '5kW RF · 3P 380V', defaultPoles: '3P', defaultVoltage: 380, defaultKw: 12
         },
         {
-          type: 'lighting_dmx', category: 'Studio & Broadcast (Dynamic I/O)', name: 'Stage Lighting / DMX', dynamicIO: true,
-          accent: '#d97706', w: 260, defaultRef: 'DMX', defaultRating: '3.5kW / DMX512', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 3.5
+          type: 'studio_pc', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'PC / Tablet Studio (Aircast/Stream/DIAS)', dynamicIO: true,
+          accent: '#0284c7', w: 300, defaultRef: 'PC', defaultRating: 'Workstation Studio', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.35
         },
         {
           type: 'net_switch', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Core Switch PoE+ / LAN', dynamicIO: true,
-          accent: '#0284c7', w: 270, defaultRef: 'SW', defaultRating: '24P PoE+ 10G', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.37
+          accent: '#0284c7', w: 280, defaultRef: 'SW', defaultRating: '24P PoE+ 10G', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.37
         },
         {
           type: 'server_rack', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Server / NAS Rack 19"', dynamicIO: true,
-          accent: '#0284c7', w: 260, defaultRef: 'SRV', defaultRating: '2.4kW / Dual PSU', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 2.4
+          accent: '#0284c7', w: 270, defaultRef: 'SRV', defaultRating: '2.4kW / Dual PSU', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 2.4
         },
         {
           type: 'custom_device', category: 'Kantor & Jaringan (Dynamic I/O)', name: 'Perangkat Custom I/O', dynamicIO: true,
-          accent: '#475569', w: 260, defaultRef: 'EQ', defaultRating: 'Custom Model', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.2
+          accent: '#475569', w: 270, defaultRef: 'EQ', defaultRating: 'Custom Model', defaultPoles: '1P', defaultVoltage: 220, defaultKw: 0.2
         }
       ];
 
